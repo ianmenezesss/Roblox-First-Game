@@ -6,8 +6,10 @@ Jogo para o Roblox, do gênero "nomeie algo que ninguém pensou". Todos da mesa 
 
 | Recurso | Como funciona |
 |---|---|
-| **Bônus negativo por resposta repetida** | Se 2 ou mais jogadores dão a mesma resposta (mesmo em idiomas diferentes, como "cachorro" e "dog"), todos eles perdem pontos. Os valores estão em `Config.DUPLICATE`. |
-| **Seletor de temas** | No menu, o jogador escolhe "Geral" (mistura tudo) ou um ou mais temas (Anime, Comida, Animais...). Na mesa, os temas mais votados pelos jogadores vencem. |
+| **Resposta repetida vale menos** | Se 2 ou mais jogadores dão a mesma resposta (mesmo em idiomas diferentes, como "cachorro" e "dog"), cada um ganha menos: 20% a menos por pessoa repetida (mínimo 5). Ex.: Comum 10 vira 5, Incomum 25 vira 20. Nunca há pontos negativos. Valores em `Config.DUPLICATE`. |
+| **Temas escolhidos pelo líder** | O primeiro a sentar na mesa é o líder 👑. Só ele escolhe os temas da partida ("Geral" mistura tudo; se escolher só Comida, a mesa inteira joga só Comida). Se o líder sair, o próximo da fila vira líder. |
+| **Tentativas até acertar** | Se a resposta não está na lista, ela aparece em vermelho e o jogador tenta de novo, quantas vezes quiser até o tempo acabar. Palavra quase certa mostra "Você quis dizer...?". Também dá para Pular. |
+| **Raridade Secreta** | Acima da Lendária: 150 pontos. Por padrão é a última resposta da lista de lendárias de cada pergunta (ou a lista `s`). Épica, Lendária e Secreta têm animação com raios, confete e som. |
 | **Mais modos** | Duelo 1v1, Duplas 2v2, Times 3v3 e 4v4, Mesas de 3, 4, 5, 6, 7 e 8, Batalha eliminatória e Treino contra bots. |
 | **Banco grande e multilíngue** | 13 temas, 95 perguntas e cerca de 3.000 respostas aceitas, em português, inglês e espanhol. O jogo usa o idioma do Roblox do jogador, que pode trocar no menu. |
 | **Sem repetir perguntas** | O servidor lembra as últimas 60 perguntas e cada jogador guarda as últimas 300 que viu. |
@@ -120,10 +122,10 @@ Para criar um tema novo, crie outro arquivo em `src/shared/Questions/`. Ele apar
 
 O mapa é montado por código quando o servidor liga (`src/server/World.lua`). Não precisa construir nada no Studio. É uma ilha tropical grande flutuando num mar azul, de dia. Quem cai no mar volta para o começo.
 
-- **Ilha principal:** a chegada fica no sul, com a Lâmpada das Ideias, o Baú Grátis e o Poço da Pergunta do Dia. Um caminho largo atravessa a ilha. Dos dois lados ficam poucas mesas de madeira, bem espaçadas: 6 duelos 1v1, 2 de treino com bots, 2 de duplas, 1 mesa de 4 e 1 de batalha. Cada mesa tem uma placa grande com o modo, quantos estão sentados e o estado. Ao sentar aparece o painel da mesa: Jogar com bots, Temas, Convidar amigos e Sair da mesa. No fundo (norte) ficam a Vitrine da Hora, a Máquina de Cadeiras, a Barraca de Estilo e o placar do top global.
+- **Ilha principal:** a chegada fica no sul, com a Lâmpada das Ideias, o Baú Grátis e o Poço da Pergunta do Dia. Um caminho largo atravessa a ilha. Dos dois lados ficam poucas mesas de madeira, bem espaçadas: 6 duelos 1v1, 2 de treino com bots, 2 de duplas, 1 mesa de 4 e 1 de batalha. Cada mesa tem uma placa grande com o modo, quantos estão sentados e o estado. Ao sentar aparece o painel da mesa: Jogar com bots, Temas (só o líder escolhe), Convidar amigos e Sair da mesa. No fundo (norte) ficam a Vitrine da Hora, a Máquina de Cadeiras, a Barraca de Estilo e o placar do top global.
 - **Arena Ranqueada:** colada no lado oeste da ilha, sem ponte. Tem portão de entrada, balcão da fila, mesas de mármore e um placar gigante com o Top 10 da temporada.
 - **Torre do Cérebro (parkour):** um cantinho colado no lado leste. São 42 plataformas em volta de uma pilha de livros gigantes, com um checkpoint a cada 7 e um baú de 150 moedas no topo (1 vez por dia).
-- **HUD:** cartão de perfil no canto (foto, divisão e barra de pontos), moedas no topo e uma grade de botões grandes e coloridos à esquerda: Ranqueada, Áreas, Máquina de Cadeiras, Loja da Hora, Estilo, Inventário, Estatísticas e Configurações. À direita ficam a Pergunta Diária, o Baú Grátis e os Temas.
+- **HUD:** cartão de perfil no canto (foto, divisão e barra de pontos), moedas no topo e uma grade de botões grandes e coloridos à esquerda: Ranqueada, Áreas, Máquina de Cadeiras, Loja da Hora, Estilo, Inventário, Estatísticas e Configurações. À direita ficam a Pergunta Diária e o Baú Grátis. Na partida, a HUD fica limpa: cartão branco da pergunta com relógio, faixa de jogadores (pensando / pronto) e a barra de resposta embaixo, com os erros em vermelho.
 
 ### Quer um visual ainda melhor?
 

@@ -1,4 +1,4 @@
--- HUD do jogador: moedas, botões (Loja, Inventário, Estatísticas, Configurações, Temas),
+-- HUD do jogador: moedas, botões (Loja, Inventário, Estatísticas, Configurações),
 -- baú grátis, pergunta diária, placas das mesas e a tela da partida.
 
 local Players = game:GetService("Players")
@@ -258,7 +258,6 @@ local function sideButton(order, height, a, b)
 end
 local dailyButton = sideButton(1, 64, Color3.fromRGB(170, 100, 255), Color3.fromRGB(80, 30, 170))
 local chestButton = sideButton(2, 64, Color3.fromRGB(255, 190, 60), Color3.fromRGB(210, 110, 10))
-local themesButton = sideButton(3, 54, Color3.fromRGB(60, 220, 190), Color3.fromRGB(10, 120, 110))
 local bottomBar = leftGrid -- escondida durante a partida
 
 ---------------------------------------------------------------------------
@@ -451,11 +450,33 @@ local function openSettings()
 	label({ Size = UDim2.new(1, 0, 0, 80), Position = UDim2.fromOffset(0, 120), Text = t("rules"), MaxText = 20, TextColor3 = C.muted, ZIndex = 22, Parent = body })
 end
 
+local tableInfo = { leader = "", isLeader = false, themes = { "general" } }
+
+local THEME_BY_ID = {}
+for _, th in ipairs(lobby.themes) do
+	THEME_BY_ID[th.id] = th
+end
+local function themeNames(list)
+	local names = {}
+	for _, id in ipairs(list or {}) do
+		local th = THEME_BY_ID[id]
+		if th then
+			table.insert(names, th.icon .. " " .. th.name)
+		end
+	end
+	return table.concat(names, ", ")
+end
+
+-- Só o líder da mesa (o primeiro que sentou) escolhe os temas da partida.
 local function openThemes()
+	if not tableInfo.isLeader then
+		showBanner(t("themes_onlyLeader", tableInfo.leader) .. "\n" .. t("themes_current", themeNames(tableInfo.themes)), 3)
+		return
+	end
 	openPanel = "themes"
-	local body = openModal("🧩 " .. t("chooseThemes"))
+	local body = openModal("👑 " .. t("chooseThemes"))
 	local selected = {}
-	for _, id in ipairs(profile.themes or { "general" }) do
+	for _, id in ipairs(tableInfo.themes or { "general" }) do
 		selected[id] = true
 	end
 	local area = make("Frame", { Size = UDim2.new(1, 0, 1, -60), BackgroundTransparency = 1, ZIndex = 21, Parent = body })
@@ -489,8 +510,10 @@ local function openThemes()
 		for id in pairs(selected) do
 			table.insert(list, id)
 		end
-		Remotes.SetThemes:FireServer(list)
-		showBanner(t("saved"), 1.2)
+		Remotes.TableAction:FireServer("themes", list)
+		Remotes.SetThemes:FireServer(list) -- lembra a escolha para a próxima mesa
+		profile.themes = list
+		showBanner(t("themes_current", themeNames(list)), 2)
 		closeModal()
 	end)
 end
@@ -868,7 +891,6 @@ shopButton.Activated:Connect(openShop)
 invButton.Activated:Connect(openInventory)
 statsButton.Activated:Connect(openStats)
 settingsButton.Activated:Connect(openSettings)
-themesButton.Activated:Connect(openThemes)
 dailyButton.Activated:Connect(openDaily)
 chestButton.Activated:Connect(claimChest)
 
@@ -901,7 +923,7 @@ local function updateHint()
 	if inMatch then
 		hintLabel.Text = ""
 	elseif seated then
-		hintLabel.Text = ""
+		hintLabel.Text = "🧩 " .. t("themes_current", themeNames(tableInfo.themes))
 	else
 		hintLabel.Text = "👉 " .. t("sitHint")
 	end
@@ -911,6 +933,14 @@ seatBots.Activated:Connect(function()
 	Remotes.TableAction:FireServer("bots")
 end)
 seatThemes.Activated:Connect(openThemes)
+local function refreshSeatThemes()
+	if tableInfo.isLeader then
+		seatThemes.Text = "👑 " .. t("themes_pick")
+	else
+		seatThemes.Text = "🧩 " .. t("themes_leaderIs", tableInfo.leader ~= "" and tableInfo.leader or "?")
+	end
+	updateHint()
+end
 seatInvite.Activated:Connect(function()
 	local SocialService = game:GetService("SocialService")
 	local ok, can = pcall(function()
@@ -944,10 +974,9 @@ refreshTexts = function()
 	invCaption.Text = t("inventory")
 	statsCaption.Text = t("stats")
 	settingsCaption.Text = t("settings")
-	themesButton.Text = "🧩 " .. t("themes")
 	seatBotsHint.Text = t("table_botsHint")
 	seatBots.Text = "🤖 " .. t("table_bots")
-	seatThemes.Text = "🧩 " .. t("themes")
+	refreshSeatThemes()
 	seatInvite.Text = "💌 " .. t("table_invite")
 	seatLeave.Text = "🚪 " .. t("table_leave")
 	dailyButton.Text = "❓ " .. t("daily") .. "\n" .. (profile.dailyDone and t("dailyDone") or t("dailyAnswerNow"))
@@ -1070,39 +1099,92 @@ if tablesFolder then
 end
 
 ---------------------------------------------------------------------------
--- Tela da partida
+-- Tela da partida (visual próprio: cartões brancos, letras azul-escuras)
 ---------------------------------------------------------------------------
-local matchFrame = make("Frame", { Size = UDim2.new(0.56, 0, 0, 190), Position = UDim2.new(0.5, 0, 0, 80), AnchorPoint = Vector2.new(0.5, 0),
-	BackgroundColor3 = C.bg, BackgroundTransparency = 0.08, Visible = false, Parent = gui }, { corner(18), stroke(C.accent, 3),
-	make("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10), PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }) })
-local roundLabel = label({ Size = UDim2.new(0.5, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.muted, MaxText = 20, Parent = matchFrame })
-local themeLabel = label({ Size = UDim2.new(0.5, 0, 0, 24), Position = UDim2.fromScale(0.5, 0), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.muted, MaxText = 20, Parent = matchFrame })
-local questionLabel = label({ Size = UDim2.new(1, 0, 0, 60), Position = UDim2.fromOffset(0, 26), MaxText = 38, Parent = matchFrame })
-local timerBack = make("Frame", { Size = UDim2.new(1, 0, 0, 8), Position = UDim2.fromOffset(0, 90), BackgroundColor3 = C.panel, Parent = matchFrame }, { corner(4) })
-local timerBar = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.accent, Parent = timerBack }, { corner(4) })
-local inputBox = make("TextBox", { Size = UDim2.new(0.74, 0, 0, 50), Position = UDim2.fromOffset(0, 106), BackgroundColor3 = C.panel, TextColor3 = C.text,
-	PlaceholderColor3 = C.muted, Font = Enum.Font.FredokaOne, TextScaled = true, ClearTextOnFocus = false, Text = "", Parent = matchFrame },
-	{ corner(10), make("UITextSizeConstraint", { MaxTextSize = 28 }), make("UIPadding", { PaddingLeft = UDim.new(0, 10) }) })
-local submitButton = button({ Size = UDim2.new(0.24, 0, 0, 50), Position = UDim2.new(0.76, 0, 0, 106), BackgroundColor3 = C.good, Parent = matchFrame })
-local statusLabel = label({ Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 160), Font = Enum.Font.GothamBold, TextColor3 = C.accent, MaxText = 18, Text = "", Parent = matchFrame })
+local M = {
+	ink = Color3.fromRGB(28, 36, 72),
+	card = Color3.fromRGB(252, 252, 255),
+	soft = Color3.fromRGB(236, 240, 250),
+	gray = Color3.fromRGB(130, 138, 160),
+	red = Color3.fromRGB(232, 60, 72),
+	redSoft = Color3.fromRGB(255, 228, 230),
+	green = Color3.fromRGB(46, 190, 100),
+	yellow = Color3.fromRGB(255, 200, 40),
+}
+local TEAM_COLORS = { Color3.fromRGB(60, 130, 255), Color3.fromRGB(255, 90, 90), Color3.fromRGB(60, 200, 120), Color3.fromRGB(255, 170, 40),
+	Color3.fromRGB(170, 90, 255), Color3.fromRGB(40, 200, 220), Color3.fromRGB(255, 110, 200), Color3.fromRGB(150, 150, 150) }
+local TIER_ICON = { common = "●", uncommon = "◆", rare = "★", epic = "★★", legendary = "👑", secret = "🔮" }
 
-local revealList = make("ScrollingFrame", { Size = UDim2.new(0.42, 0, 0.5, 0), Position = UDim2.new(1, -14, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5),
-	BackgroundColor3 = C.bg, BackgroundTransparency = 0.1, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Visible = false, Parent = gui },
-	{ corner(14), make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
-		make("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }) })
+local function inkLabel(props)
+	props.TextColor3 = props.TextColor3 or M.ink
+	props.TextStrokeTransparency = props.TextStrokeTransparency or 1
+	return label(props)
+end
 
-local scoreList = make("ScrollingFrame", { Size = UDim2.new(0.2, 0, 0.42, 0), Position = UDim2.new(0, 14, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5),
-	BackgroundColor3 = C.bg, BackgroundTransparency = 0.1, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Visible = false, Parent = gui },
-	{ corner(14), make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
-		make("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }) })
+local function pill(parent, props)
+	local f = make("Frame", { Size = props.Size, Position = props.Position, AnchorPoint = props.AnchorPoint, BackgroundColor3 = props.Color, Parent = parent }, { corner(14) })
+	local l = label({ Size = UDim2.fromScale(1, 1), Text = props.Text or "", MaxText = props.MaxText or 18, Font = Enum.Font.FredokaOne, TextStrokeTransparency = 1,
+		TextColor3 = props.TextColor or Color3.new(1, 1, 1), Parent = f })
+	make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }).Parent = f
+	return f, l
+end
+
+local matchRoot = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = gui })
+
+-- Cartão da pergunta
+local qCard = make("Frame", { Size = UDim2.new(0.52, 0, 0, 150), Position = UDim2.new(0.5, 0, 0, 14), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = M.card, Parent = matchRoot },
+	{ corner(22), stroke(M.ink, 3), make("UISizeConstraint", { MinSize = Vector2.new(340, 0), MaxSize = Vector2.new(780, 999) }) })
+make("Frame", { Size = UDim2.new(1, 0, 1, 0), Position = UDim2.fromOffset(0, 6), BackgroundColor3 = M.ink, BackgroundTransparency = 0.75, ZIndex = 0, Parent = qCard }, { corner(22) })
+local _themeChip, themeLabel = pill(qCard, { Size = UDim2.new(0.42, 0, 0, 28), Position = UDim2.fromOffset(12, 10), Color = C.purple })
+local _roundChip, roundLabel = pill(qCard, { Size = UDim2.new(0.22, 0, 0, 28), Position = UDim2.new(1, -12, 0, 10), AnchorPoint = Vector2.new(1, 0), Color = M.ink })
+local questionLabel = inkLabel({ Size = UDim2.new(1, -28, 0, 70), Position = UDim2.fromOffset(14, 42), Font = Enum.Font.FredokaOne, MaxText = 40, Parent = qCard })
+local timerBack = make("Frame", { Size = UDim2.new(1, -28, 0, 10), Position = UDim2.new(0, 14, 1, -22), BackgroundColor3 = M.soft, Parent = qCard }, { corner(5) })
+local timerBar = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = M.green, Parent = timerBack }, { corner(5) })
+local clock = make("Frame", { Size = UDim2.fromOffset(54, 54), Position = UDim2.new(0.5, 0, 1, 8), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = M.card, ZIndex = 3, Parent = qCard },
+	{ corner(27), stroke(M.ink, 3) })
+local clockLabel = inkLabel({ Size = UDim2.fromScale(1, 1), Font = Enum.Font.LuckiestGuy, MaxText = 26, Text = "", ZIndex = 4, Parent = clock })
+
+-- Faixa de jogadores (embaixo da pergunta)
+local playerStrip = make("Frame", { Size = UDim2.new(0.9, 0, 0, 58), Position = UDim2.new(0.5, 0, 0, 200), AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, Parent = matchRoot },
+	{ make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
+local chips = {} -- [id] = { frame, status, score }
+
+-- Painel de revelação
+local revealList = make("Frame", { Size = UDim2.new(0.5, 0, 0, 0), Position = UDim2.new(0.5, 0, 0, 268), AnchorPoint = Vector2.new(0.5, 0), AutomaticSize = Enum.AutomaticSize.Y,
+	BackgroundTransparency = 1, Parent = matchRoot },
+	{ make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center }),
+		make("UISizeConstraint", { MinSize = Vector2.new(340, 0), MaxSize = Vector2.new(720, 9999) }) })
+
+-- Barra de resposta (embaixo)
+local dock = make("Frame", { Size = UDim2.new(0.56, 0, 0, 118), Position = UDim2.new(0.5, 0, 1, -16), AnchorPoint = Vector2.new(0.5, 1), BackgroundColor3 = M.card, Parent = matchRoot },
+	{ corner(22), stroke(M.ink, 3), make("UISizeConstraint", { MinSize = Vector2.new(340, 0), MaxSize = Vector2.new(780, 999) }) })
+local statusLabel = inkLabel({ Size = UDim2.new(1, -28, 0, 24), Position = UDim2.fromOffset(14, 8), Font = Enum.Font.GothamBold, MaxText = 17, TextColor3 = M.gray, Text = "", Parent = dock })
+local inputBox = make("TextBox", { Size = UDim2.new(0.62, -14, 0, 56), Position = UDim2.fromOffset(14, 38), BackgroundColor3 = M.soft, TextColor3 = M.ink,
+	PlaceholderColor3 = M.gray, Font = Enum.Font.FredokaOne, TextScaled = true, ClearTextOnFocus = false, Text = "", TextXAlignment = Enum.TextXAlignment.Left, Parent = dock },
+	{ corner(14), make("UITextSizeConstraint", { MaxTextSize = 28 }), make("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 8) }) })
+local inputStroke = stroke(M.soft, 3)
+inputStroke.Parent = inputBox
+local submitButton = button({ Size = UDim2.new(0.24, -8, 0, 56), Position = UDim2.new(0.62, 8, 0, 38), BackgroundColor3 = M.green, Font = Enum.Font.LuckiestGuy, MaxText = 26, Parent = dock })
+local skipButton = button({ Size = UDim2.new(0.14, -14, 0, 56), Position = UDim2.new(0.86, 0, 0, 38), BackgroundColor3 = M.gray, MaxText = 18, Parent = dock })
+local lockedView = make("Frame", { Size = UDim2.new(1, -28, 0, 56), Position = UDim2.fromOffset(14, 38), BackgroundColor3 = M.green, Visible = false, Parent = dock }, { corner(14) })
+local lockedLabel = label({ Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(8, 0), Font = Enum.Font.LuckiestGuy, MaxText = 28, TextStrokeTransparency = 0.6, Parent = lockedView })
+
+-- Tentativas erradas (em vermelho) e "você quis dizer"
+local wrongTray = make("Frame", { Size = UDim2.new(1, 0, 0, 32), Position = UDim2.new(0, 0, 0, -40), BackgroundTransparency = 1, Parent = dock },
+	{ make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
+local suggestCard = make("Frame", { Size = UDim2.new(1, 0, 0, 64), Position = UDim2.new(0, 0, 0, -82), BackgroundColor3 = M.card, Visible = false, Parent = dock },
+	{ corner(18), stroke(M.yellow, 4) })
+local suggestLabel = inkLabel({ Size = UDim2.new(0.56, -16, 1, 0), Position = UDim2.fromOffset(16, 0), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.FredokaOne, MaxText = 24, Parent = suggestCard })
+local suggestYes = button({ Size = UDim2.new(0.24, -8, 0, 44), Position = UDim2.new(0.56, 0, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = M.green, MaxText = 20, Parent = suggestCard })
+local suggestNo = button({ Size = UDim2.new(0.2, -12, 0, 44), Position = UDim2.new(0.8, 0, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = M.gray, MaxText = 20, Parent = suggestCard })
 
 local function setMatchVisible(visible)
 	inMatch = visible
-	matchFrame.Visible = visible
-	scoreList.Visible = visible
-	revealList.Visible = visible
+	matchRoot.Visible = visible
 	bottomBar.Visible = not visible
 	rightCol.Visible = not visible
+	profileCard.Visible = not visible
+	coinPill.Visible = not visible
 	if visible then
 		closeModal()
 		queueBar.Visible = false
@@ -1111,14 +1193,85 @@ local function setMatchVisible(visible)
 end
 
 local canAnswer = false
+local pendingSuggestion = nil
+local wrongCount = 0
+local sendCooldown = 0
+
+local function setDockLocked(text, color)
+	canAnswer = false
+	inputBox.TextEditable = false
+	inputBox.Visible = false
+	submitButton.Visible = false
+	skipButton.Visible = false
+	suggestCard.Visible = false
+	lockedView.Visible = true
+	lockedView.BackgroundColor3 = color or M.green
+	lockedLabel.Text = text
+	statusLabel.TextColor3 = M.gray
+	statusLabel.Text = t("att_waiting")
+end
+
+local function setDockOpen(open)
+	canAnswer = open
+	inputBox.Visible = true
+	submitButton.Visible = true
+	skipButton.Visible = true
+	lockedView.Visible = false
+	suggestCard.Visible = false
+	pendingSuggestion = nil
+	inputBox.TextEditable = open
+	inputBox.Text = ""
+	inputStroke.Color = M.soft
+	statusLabel.TextColor3 = M.gray
+	statusLabel.Text = open and t("att_hint") or ""
+end
+
+local function clearWrong()
+	wrongCount = 0
+	clear(wrongTray)
+end
+
+local function addWrong(text)
+	wrongCount += 1
+	local items = {}
+	for _, c in ipairs(wrongTray:GetChildren()) do
+		if c:IsA("GuiObject") then
+			table.insert(items, c)
+		end
+	end
+	if #items >= 5 then
+		table.sort(items, function(a, b)
+			return a.LayoutOrder < b.LayoutOrder
+		end)
+		items[1]:Destroy()
+	end
+	local chip = make("Frame", { LayoutOrder = wrongCount, Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = M.redSoft, Parent = wrongTray },
+		{ corner(15), stroke(M.red, 2), make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }) })
+	make("TextLabel", { Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Text = "✖ " .. text, TextColor3 = M.red,
+		Font = Enum.Font.FredokaOne, TextSize = 18, Parent = chip })
+	local scale = make("UIScale", { Scale = 0.4, Parent = chip })
+	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+end
+
+local function shakeInput()
+	inputStroke.Color = M.red
+	local base = UDim2.fromOffset(14, 38)
+	task.spawn(function()
+		for _, dx in ipairs({ -10, 9, -7, 5, -3, 0 }) do
+			inputBox.Position = base + UDim2.fromOffset(dx, 0)
+			task.wait(0.035)
+		end
+		inputBox.Position = base
+	end)
+end
+
 local function submit()
-	if not canAnswer or inputBox.Text:match("^%s*$") then
+	if not canAnswer or inputBox.Text:match("^%s*$") or os.clock() < sendCooldown then
 		return
 	end
-	canAnswer = false
-	Remotes.SubmitAnswer:FireServer(inputBox.Text)
-	inputBox.TextEditable = false
-	statusLabel.Text = t("submitted")
+	sendCooldown = os.clock() + 0.35
+	suggestCard.Visible = false
+	Remotes.SubmitAnswer:FireServer({ text = inputBox.Text })
 end
 submitButton.Activated:Connect(submit)
 inputBox.FocusLost:Connect(function(enter)
@@ -1126,96 +1279,359 @@ inputBox.FocusLost:Connect(function(enter)
 		submit()
 	end
 end)
+inputBox:GetPropertyChangedSignal("Text"):Connect(function()
+	if inputStroke.Color == M.red then
+		inputStroke.Color = M.soft
+	end
+end)
+skipButton.Activated:Connect(function()
+	if canAnswer then
+		Remotes.SubmitAnswer:FireServer({ skip = true })
+	end
+end)
+suggestYes.Activated:Connect(function()
+	if canAnswer and pendingSuggestion then
+		Remotes.SubmitAnswer:FireServer({ confirm = pendingSuggestion })
+	end
+end)
+suggestNo.Activated:Connect(function()
+	suggestCard.Visible = false
+	pendingSuggestion = nil
+	if canAnswer then
+		inputBox.Text = ""
+		inputBox:CaptureFocus()
+	end
+end)
+
+-- Jogadores
+local function chipStatus(id, text, color)
+	local c = chips[id]
+	if c then
+		c.status.Text = text
+		c.status.TextColor3 = color or M.gray
+	end
+end
 
 local function renderScores(roster)
-	clear(scoreList)
+	local teamMode = currentMode and Config.MODES[currentMode] and Config.MODES[currentMode].teamSize > 1
 	local sorted = table.clone(roster)
 	table.sort(sorted, function(a, b)
 		return a.total > b.total
 	end)
-	local teamMode = currentMode and Config.MODES[currentMode] and Config.MODES[currentMode].teamSize > 1
+	local seen = {}
 	for i, p in ipairs(sorted) do
-		local prefix = p.alive == false and "💀 " or ((p.badge and p.badge .. " ") or "")
-		local team = teamMode and (" [" .. t("team", p.team) .. "]") or ""
-		label({ LayoutOrder = i, Size = UDim2.new(1, 0, 0, 26), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold, MaxText = 18,
-			Text = ("%s%s%s — %d"):format(prefix, p.name, team, p.total),
-			TextColor3 = p.id == myId and C.accent or (p.alive == false and C.muted or C.text), Parent = scoreList })
+		seen[p.id] = true
+		local c = chips[p.id]
+		if not c then
+			local frame = make("Frame", { Size = UDim2.fromOffset(170, 56), BackgroundColor3 = M.card, Parent = playerStrip }, { corner(16) })
+			local st = stroke(p.id == myId and M.yellow or M.ink, p.id == myId and 3 or 2)
+			st.Parent = frame
+			local face = make("ImageLabel", { Size = UDim2.fromOffset(42, 42), Position = UDim2.fromOffset(7, 7), BackgroundColor3 = M.soft, Parent = frame }, { corner(21) })
+			if p.isBot then
+				inkLabel({ Size = UDim2.fromScale(1, 1), Text = "🤖", MaxText = 26, Parent = face })
+			elseif tonumber(p.id) then
+				task.spawn(function()
+					local ok, img = pcall(function()
+						return Players:GetUserThumbnailAsync(tonumber(p.id), Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size48x48)
+					end)
+					if ok then
+						face.Image = img
+					end
+				end)
+			end
+			local nameL = inkLabel({ Size = UDim2.new(1, -100, 0, 22), Position = UDim2.fromOffset(54, 6), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold, MaxText = 16,
+				Text = (p.badge and (p.badge .. " ") or "") .. p.name, Parent = frame })
+			local status = inkLabel({ Size = UDim2.new(1, -100, 0, 18), Position = UDim2.fromOffset(54, 30), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamMedium, MaxText = 14,
+				TextColor3 = M.gray, Text = "", Parent = frame })
+			local badge = make("Frame", { Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -8, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = M.yellow, Parent = frame },
+				{ corner(20), stroke(M.ink, 2) })
+			local score = inkLabel({ Size = UDim2.new(1, -4, 1, 0), Position = UDim2.fromOffset(2, 0), Font = Enum.Font.LuckiestGuy, MaxText = 18, Parent = badge })
+			if teamMode then
+				make("Frame", { Size = UDim2.new(1, -24, 0, 4), Position = UDim2.new(0, 12, 1, -4), BackgroundColor3 = TEAM_COLORS[((p.team - 1) % #TEAM_COLORS) + 1], BorderSizePixel = 0, Parent = frame })
+			end
+			c = { frame = frame, status = status, score = score, name = nameL, face = face }
+			chips[p.id] = c
+		end
+		c.frame.LayoutOrder = i
+		c.score.Text = tostring(p.total)
+		if p.alive == false then
+			c.frame.BackgroundTransparency = 0.45
+			c.status.Text = "💀 " .. t("att_out")
+		end
 	end
+	for id, c in pairs(chips) do
+		if not seen[id] then
+			c.frame:Destroy()
+			chips[id] = nil
+		end
+	end
+end
+
+-- Comemoração de resposta Épica, Lendária ou Secreta
+local celebrateQueue = {}
+local celebrating = false
+local CONFETTI = { Color3.fromRGB(255, 80, 80), Color3.fromRGB(255, 200, 40), Color3.fromRGB(70, 200, 120), Color3.fromRGB(60, 140, 255), Color3.fromRGB(190, 90, 255), Color3.fromRGB(255, 120, 200) }
+
+local function playSound(id, volume, pitch)
+	local s = make("Sound", { SoundId = id, Volume = volume or 0.6, PlaybackSpeed = pitch or 1, Parent = gui })
+	s:Play()
+	task.delay(4, function()
+		s:Destroy()
+	end)
+end
+
+local function runCelebration(job)
+	local tierName, color = job.tier, TIER_COLORS[job.tier] or M.yellow
+	local big = tierName ~= "epic"
+	local secret = tierName == "secret"
+	local layer = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 40, Parent = gui })
+	local flash = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = secret and color or Color3.new(1, 1, 1), BackgroundTransparency = big and 0.25 or 0.6, ZIndex = 40, Parent = layer })
+	TweenService:Create(flash, TweenInfo.new(0.6), { BackgroundTransparency = 1 }):Play()
+
+	-- raios girando atrás do texto
+	local rays
+	if big then
+		rays = make("Frame", { Size = UDim2.fromOffset(900, 900), Position = UDim2.fromScale(0.5, 0.45), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 41, Parent = layer })
+		for i = 1, 12 do
+			make("Frame", { Size = UDim2.fromOffset(70, 900), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = i * 15,
+				BackgroundColor3 = color, BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 41, Parent = rays },
+				{ make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.2), NumberSequenceKeypoint.new(1, 1) }) }) })
+		end
+		local scaleR = make("UIScale", { Scale = 0.2, Parent = rays })
+		TweenService:Create(scaleR, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		TweenService:Create(rays, TweenInfo.new(3, Enum.EasingStyle.Linear), { Rotation = 90 }):Play()
+	end
+
+	-- texto grande
+	local title = make("TextLabel", { Size = UDim2.new(0.8, 0, 0, big and 120 or 80), Position = UDim2.fromScale(0.5, 0.42), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1,
+		Text = (TIER_ICON[tierName] or "") .. " " .. t("celebrate_" .. tierName) .. " " .. (TIER_ICON[tierName] or ""), Font = Enum.Font.LuckiestGuy, TextScaled = true,
+		TextColor3 = secret and Color3.new(1, 1, 1) or color, ZIndex = 43, Parent = layer },
+		{ make("UIStroke", { Color = M.ink, Thickness = 5 }), make("UITextSizeConstraint", { MaxTextSize = big and 110 or 70 }) })
+	local gradient
+	if secret then
+		gradient = make("UIGradient", { Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 70, 190)), ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 210, 60)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(80, 230, 255)), ColorSequenceKeypoint.new(0.75, Color3.fromRGB(170, 90, 255)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 70, 190)) }), Parent = title })
+	end
+	local tScale = make("UIScale", { Scale = 0.1, Parent = title })
+	TweenService:Create(tScale, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	local sub = make("TextLabel", { Size = UDim2.new(0.7, 0, 0, 40), Position = UDim2.new(0.5, 0, 0.42, big and 78 or 56), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1,
+		Text = job.who .. " • " .. (job.answer or "") .. "  +" .. tostring(job.points or 0), Font = Enum.Font.FredokaOne, TextScaled = true, TextColor3 = Color3.new(1, 1, 1), ZIndex = 43, Parent = layer },
+		{ make("UIStroke", { Color = M.ink, Thickness = 3 }), make("UITextSizeConstraint", { MaxTextSize = 34 }) })
+
+	-- confete
+	local pieces = big and (secret and 70 or 45) or 20
+	local vp = Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+	for _ = 1, pieces do
+		local x = math.random()
+		local p = make("Frame", { Size = UDim2.fromOffset(math.random(8, 16), math.random(10, 20)), Position = UDim2.new(x, 0, 0, -30), Rotation = math.random(0, 360),
+			BackgroundColor3 = CONFETTI[math.random(1, #CONFETTI)], BorderSizePixel = 0, ZIndex = 42, Parent = layer })
+		local fall = 1.4 + math.random() * 1.4
+		TweenService:Create(p, TweenInfo.new(fall, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			Position = UDim2.new(x + (math.random() - 0.5) * 0.2, 0, 0, vp.Y + 40), Rotation = p.Rotation + math.random(-540, 540) }):Play()
+	end
+
+	if secret then
+		playSound("rbxasset://sounds/electronicpingshort.wav", 0.8, 0.8)
+		task.delay(0.15, playSound, "rbxasset://sounds/electronicpingshort.wav", 0.8, 1.2)
+		task.delay(0.3, playSound, "rbxasset://sounds/electronicpingshort.wav", 0.8, 1.6)
+	elseif big then
+		playSound("rbxasset://sounds/electronicpingshort.wav", 0.7, 1)
+		task.delay(0.15, playSound, "rbxasset://sounds/electronicpingshort.wav", 0.7, 1.4)
+	else
+		playSound("rbxasset://sounds/electronicpingshort.wav", 0.5, 1.2)
+	end
+
+	-- brilho pulsando / arco-íris girando / tremidinha
+	local duration = big and 2.6 or 1.6
+	local started = os.clock()
+	while os.clock() - started < duration do
+		local e = os.clock() - started
+		if gradient then
+			gradient.Offset = Vector2.new(math.sin(e * 3) * 0.5, 0)
+			gradient.Rotation = (e * 120) % 360
+		end
+		title.Rotation = (big and e < 1) and math.sin(e * 40) * (1 - e) * 6 or 0
+		task.wait()
+	end
+	TweenService:Create(tScale, TweenInfo.new(0.25), { Scale = 0 }):Play()
+	TweenService:Create(sub, TweenInfo.new(0.25), { TextTransparency = 1 }):Play()
+	if rays then
+		TweenService:Create(rays:FindFirstChildOfClass("UIScale"), TweenInfo.new(0.25), { Scale = 0 }):Play()
+	end
+	task.wait(0.3)
+	layer:Destroy()
+end
+
+local function celebrate(job)
+	table.insert(celebrateQueue, job)
+	if celebrating then
+		return
+	end
+	celebrating = true
+	task.spawn(function()
+		while #celebrateQueue > 0 do
+			runCelebration(table.remove(celebrateQueue, 1))
+		end
+		celebrating = false
+	end)
 end
 
 local function revealRow(row, order)
-	local frame = make("Frame", { LayoutOrder = order, Size = UDim2.new(1, 0, 0, 46), BackgroundColor3 = row.isYou and C.blue or C.panel, Parent = revealList }, { corner(10) })
-	local tierColor = row.tier and TIER_COLORS[row.tier] or C.muted
-	make("Frame", { Size = UDim2.new(0, 8, 1, 0), BackgroundColor3 = tierColor, Parent = frame }, { corner(4) })
-	local answerText
-	if row.answer and not row.invalid then
-		answerText = row.answer
-	elseif row.invalid then
-		answerText = (row.answer and (row.answer .. " ") or "") .. "❌ " .. t("invalid")
-	else
-		answerText = "⏳ " .. t("noAnswer")
+	local tierColor = row.tier and TIER_COLORS[row.tier] or M.gray
+	local special = row.tier == "legendary" or row.tier == "secret"
+	local card = make("Frame", { LayoutOrder = order, Size = UDim2.new(1, 0, 0, 58), BackgroundColor3 = M.card, Parent = revealList }, { corner(16) })
+	local st = stroke(row.isYou and M.yellow or (special and tierColor or M.ink), (row.isYou or special) and 4 or 2)
+	st.Parent = card
+	make("Frame", { Size = UDim2.new(0, 12, 1, -12), Position = UDim2.fromOffset(6, 6), BackgroundColor3 = tierColor, Parent = card }, { corner(6) })
+	inkLabel({ Size = UDim2.new(0.26, 0, 1, 0), Position = UDim2.fromOffset(26, 0), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold, MaxText = 16,
+		TextColor3 = M.gray, Text = (row.badge and (row.badge .. " ") or "") .. row.name, Parent = card })
+	local answerText, answerColor = row.answer, M.ink
+	if row.invalid then
+		answerText, answerColor = "✖ " .. (row.answer or t("invalid")), M.red
+	elseif row.skipped then
+		answerText, answerColor = "⏭ " .. t("att_skipped"), M.gray
+	elseif not row.answer then
+		answerText, answerColor = "⏳ " .. t("noAnswer"), M.gray
 	end
-	label({ Size = UDim2.new(0.6, 0, 1, 0), Position = UDim2.fromOffset(16, 0), TextXAlignment = Enum.TextXAlignment.Left, MaxText = 20,
-		Text = (row.badge and (row.badge .. " ") or "") .. row.name .. ": " .. answerText, Parent = frame })
-	local detail = row.tier and t("tier_" .. row.tier) or ""
-	if row.sharedWith and row.sharedWith > 1 then
-		detail = detail .. "\n⚠️ " .. t("repeated", row.sharedWith)
+	inkLabel({ Size = UDim2.new(0.36, 0, 1, -8), Position = UDim2.new(0.26, 30, 0, 4), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.FredokaOne, MaxText = 26,
+		TextColor3 = answerColor, Text = answerText or "", Parent = card })
+	if row.tier then
+		local text = (TIER_ICON[row.tier] or "") .. " " .. t("tier_" .. row.tier)
+		if row.sharedWith and row.sharedWith > 1 then
+			text = text .. "  ×" .. row.sharedWith
+		end
+		pill(card, { Size = UDim2.new(0.2, 0, 0, 30), Position = UDim2.new(0.82, -8, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), Color = tierColor, Text = text, MaxText = 16 })
 	end
-	label({ Size = UDim2.new(0.24, 0, 1, 0), Position = UDim2.fromScale(0.6, 0), TextColor3 = tierColor, Font = Enum.Font.GothamBold, MaxText = 15, Text = detail, Parent = frame })
 	local pts = row.points or 0
-	label({ Size = UDim2.new(0.14, 0, 1, 0), Position = UDim2.fromScale(0.85, 0), MaxText = 24,
-		TextColor3 = pts > 0 and C.good or (pts < 0 and C.bad or C.muted), Text = (pts > 0 and "+" or "") .. pts, Parent = frame })
-	frame.BackgroundTransparency = 1
-	TweenService:Create(frame, TweenInfo.new(0.3), { BackgroundTransparency = 0 }):Play()
+	inkLabel({ Size = UDim2.new(0.16, 0, 1, 0), Position = UDim2.new(1, -10, 0, 0), AnchorPoint = Vector2.new(1, 0), TextXAlignment = Enum.TextXAlignment.Right, Font = Enum.Font.LuckiestGuy,
+		MaxText = 30, TextColor3 = pts > 0 and M.green or M.gray, Text = "+" .. pts, Parent = card })
+	if row.sharedWith and row.sharedWith > 1 and row.basePoints then
+		inkLabel({ Size = UDim2.new(0.3, 0, 0, 16), Position = UDim2.new(1, -10, 1, -2), AnchorPoint = Vector2.new(1, 1), TextXAlignment = Enum.TextXAlignment.Right, Font = Enum.Font.GothamBold,
+			MaxText = 12, TextColor3 = M.red, Text = t("att_repeated", row.basePoints), Parent = card })
+	end
+	local scale = make("UIScale", { Scale = 0.5, Parent = card })
+	TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	chipStatus(row.id, "", M.gray)
+	if row.tier == "epic" or special then
+		celebrate({ tier = row.tier, who = row.name, answer = row.answer, points = row.points })
+	end
 end
 
 local timerTween
+local questionEndsAt = 0
+task.spawn(function()
+	while true do
+		if inMatch and questionEndsAt > 0 then
+			local left = math.max(0, math.ceil(questionEndsAt - os.clock()))
+			clockLabel.Text = tostring(left)
+			clockLabel.TextColor3 = left <= 5 and M.red or M.ink
+		end
+		task.wait(0.2)
+	end
+end)
+
 Remotes.MatchEvent.OnClientEvent:Connect(function(eventName, data)
 	if eventName == "seated" then
 		seated = true
 		currentMode = data.mode
 		updateHint()
+	elseif eventName == "tableInfo" then
+		tableInfo = data
+		refreshSeatThemes()
 	elseif eventName == "leftTable" then
 		seated = false
 		setMatchVisible(false)
 	elseif eventName == "start" then
 		currentMode = data.mode
+		for id, c in pairs(chips) do
+			c.frame:Destroy()
+			chips[id] = nil
+		end
 		setMatchVisible(true)
+		dock.Visible = true
 		clear(revealList)
+		clearWrong()
 		renderScores(data.roster)
-		questionLabel.Text = "..."
+		questionLabel.Text = t("att_getReady")
+		themeLabel.Text = ""
+		roundLabel.Text = ""
+		clockLabel.Text = ""
+		questionEndsAt = 0
+		setDockOpen(false)
 		statusLabel.Text = t("rules")
 		inputBox.PlaceholderText = t("typeAnswer")
-		submitButton.Text = t("submit")
+		submitButton.Text = t("att_lock")
+		skipButton.Text = t("att_skip")
+		suggestYes.Text = t("att_yes")
+		suggestNo.Text = t("att_no")
 	elseif eventName == "question" then
+		table.clear(celebrateQueue)
 		clear(revealList)
-		roundLabel.Text = data.totalRounds > 0 and t("round", data.round, data.totalRounds) or t("roundBattle", data.round)
+		clearWrong()
+		roundLabel.Text = data.totalRounds > 0 and (data.round .. "/" .. data.totalRounds) or t("roundBattle", data.round)
 		if data.final then
-			roundLabel.Text = "🏆 " .. t("final") .. " " .. roundLabel.Text
+			roundLabel.Text = "🏆 " .. roundLabel.Text
 		end
 		themeLabel.Text = data.themeIcon .. " " .. data.themeName
 		questionLabel.Text = data.text
-		inputBox.Text = ""
-		canAnswer = data.canAnswer
-		inputBox.TextEditable = data.canAnswer
-		statusLabel.Text = ""
+		dock.Visible = true
+		setDockOpen(data.canAnswer)
+		for id, c in pairs(chips) do
+			if c.frame.BackgroundTransparency < 0.4 then
+				chipStatus(id, "💭 " .. t("att_thinking"), M.gray)
+			end
+		end
 		if data.canAnswer then
 			inputBox:CaptureFocus()
+		else
+			statusLabel.Text = t("att_spectating")
 		end
 		if timerTween then
 			timerTween:Cancel()
 		end
+		questionEndsAt = os.clock() + data.time
 		timerBar.Size = UDim2.fromScale(1, 1)
-		timerTween = TweenService:Create(timerBar, TweenInfo.new(data.time, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(0, 1) })
+		timerBar.BackgroundColor3 = M.green
+		timerTween = TweenService:Create(timerBar, TweenInfo.new(data.time, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(0, 1), BackgroundColor3 = M.red })
 		timerTween:Play()
+	elseif eventName == "attempt" then
+		if data.status == "notfound" then
+			addWrong(data.text or "?")
+			shakeInput()
+			statusLabel.TextColor3 = M.red
+			statusLabel.Text = t("att_notfound", data.text or "")
+			inputBox.Text = ""
+			if canAnswer then
+				inputBox:CaptureFocus()
+			end
+		elseif data.status == "suggest" then
+			pendingSuggestion = data.answerId
+			suggestLabel.Text = t("att_suggest", data.suggestion or "?")
+			suggestCard.Visible = true
+			local sc = suggestCard:FindFirstChildOfClass("UIScale") or make("UIScale", { Parent = suggestCard })
+			sc.Scale = 0.7
+			TweenService:Create(sc, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+			statusLabel.TextColor3 = M.gray
+			statusLabel.Text = t("att_suggestHint")
+		elseif data.status == "locked" then
+			setDockLocked("🔒 " .. (data.answer or ""), M.green)
+		elseif data.status == "skipped" then
+			setDockLocked("⏭ " .. t("att_skipped"), M.gray)
+		end
+	elseif eventName == "locked" then
+		chipStatus(data.id, "✔ " .. t("att_ready"), M.green)
 	elseif eventName == "reveal" then
 		canAnswer = false
 		inputBox.TextEditable = false
-		statusLabel.Text = t("reveal")
+		dock.Visible = false
+		questionEndsAt = 0
+		clockLabel.Text = "👀"
 		clear(revealList)
 		for i, row in ipairs(data.rows) do
-			task.delay(0.35 * i, function()
-				revealRow(row, -i)
+			task.delay(0.5 * i, function()
+				revealRow(row, i)
 			end)
 		end
 	elseif eventName == "scores" or eventName == "final" then

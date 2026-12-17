@@ -25,11 +25,27 @@ for _, modeId in ipairs({ "duel", "duo", "table5", "battle", "practice", "ranked
   m = Match.new({ bank = bank, languageOf = function() return "pt" end, recentQuestions = { list = {}, set = {} },
     send = function(pl, ev, payload)
       counts[ev] = (counts[ev] or 0) + 1
+      -- A: chuta errado, depois digita a resposta sem a última letra e confirma a sugestão
       if ev == "question" and pl == A and payload.canAnswer then
-        task.delay(1, function() m:submit(A, "cachorro") end)
+        task.delay(1, function() m:submit(A, "xyzqwk") end)
       end
+      if ev == "attempt" and pl == A then
+        counts["A_" .. payload.status] = (counts["A_" .. payload.status] or 0) + 1
+        if payload.status == "notfound" then
+          local q = m.question
+          local name = q and bank:getAnswerName(q.answers[#q.answers], "pt") or ""
+          task.delay(0.5, function() m:submit(A, { text = string.sub(name, 1, utf8.offset(name, -1) - 1) .. "z" }) end)
+        elseif payload.status == "suggest" then
+          task.delay(0.5, function() m:submit(A, { confirm = payload.answerId }) end)
+        end
+      end
+      -- B: pula ou acerta direto
       if ev == "question" and pl == B and payload.canAnswer then
-        task.delay(2, function() m:submit(B, "gato") end)
+        task.delay(2, function()
+          local q = m.question
+          if payload.round % 3 == 0 then m:submit(B, { skip = true })
+          elseif q then m:submit(B, bank:getAnswerName(q.answers[1], "pt")) end
+        end)
       end
       if ev == "finished" and pl == A then
         print(modeId, "rounds=" .. m.round, "winnerTeam=" .. tostring(payload.winnerTeam), "coinsA=" .. payload.coins)

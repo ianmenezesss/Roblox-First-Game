@@ -30,7 +30,23 @@ local LEADING_ARTICLES = {
 -- Caracteres tratados como separador de palavras.
 local SEPARATORS = "[%s%-_%.,;:!%?'\"/\\%(%)%[%]{}#%*&%+]+"
 
+-- Corta o texto em `maxChars` letras sem quebrar acentos no meio.
+-- Texto com UTF-8 inválido (só chega de cliente modificado) vira "".
+function TextNormalizer.clip(text, maxChars)
+	if type(text) ~= "string" or utf8.len(text) == nil then
+		return ""
+	end
+	local stop = utf8.offset(text, maxChars + 1)
+	if stop then
+		return string.sub(text, 1, stop - 1)
+	end
+	return text
+end
+
 function TextNormalizer.foldAccents(text)
+	if utf8.len(text) == nil then
+		return string.lower(text)
+	end
 	local out = {}
 	for _, code in utf8.codes(text) do
 		local ch = utf8.char(code)

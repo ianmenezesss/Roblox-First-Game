@@ -58,17 +58,37 @@ local function parseAnswer(raw)
 	return names
 end
 
+-- Sem lista "s", a última lendária vira a resposta Secreta da pergunta.
+local function tierLists(a)
+	if a.s or not a.l or #a.l < 2 then
+		return a
+	end
+	local lists = {}
+	for k, v in pairs(a) do
+		lists[k] = v
+	end
+	local legendary = {}
+	for i = 1, #a.l - 1 do
+		legendary[i] = a.l[i]
+	end
+	lists.l = legendary
+	lists.s = { a.l[#a.l] }
+	return lists
+end
+
 local function buildQuestion(themeId, q)
 	local question = {
 		id = q.id,
 		theme = themeId,
 		text = q.q,
 		answers = {},
+		answerById = {},
 		keyIndex = {},
 		keys = {},
 	}
+	local lists = tierLists(q.a)
 	for _, tierKey in ipairs(TIER_ORDER) do
-		local list = q.a[tierKey]
+		local list = lists[tierKey]
 		if list then
 			for _, raw in ipairs(list) do
 				local names = parseAnswer(raw)
@@ -78,6 +98,7 @@ local function buildQuestion(themeId, q)
 					names = names,
 				}
 				table.insert(question.answers, answer)
+				question.answerById[answer.id] = question.answerById[answer.id] or answer
 				for _, aliases in pairs(names) do
 					for _, alias in ipairs(aliases) do
 						local key = TextNormalizer.key(alias)
@@ -170,6 +191,35 @@ function QuestionBank:match(question, rawText)
 			if d <= limit and d < bestDist then
 				best, bestDist = question.keyIndex[candidate], d
 			end
+		end
+	end
+	if best then
+		return best, bestDist
+	end
+	return nil
+end
+
+-- "Você quis dizer...?": a resposta do banco mais parecida com o texto, quando ele
+-- não foi aceito por match() (erro maior que o tolerado, ou palavra incompleta).
+-- Retorna answer, distancia  ou  nil.
+function QuestionBank:suggest(question, rawText)
+	local key = TextNormalizer.key(rawText)
+	local len = utf8.len(key) or #key
+	if len < 3 then
+		return nil
+	end
+	local limit = len <= 4 and 1 or (len <= 8 and 3 or 4)
+	local best, bestDist = nil, limit + 1
+	for _, candidate in ipairs(question.keys) do
+		local candLen = utf8.len(candidate) or #candidate
+		local d
+		if len >= 4 and candLen > len and string.sub(candidate, 1, #key) == key then
+			d = 1 -- digitou só o começo: "purpur" -> "purpura"
+		else
+			d = TextNormalizer.distance(key, candidate, limit)
+		end
+		if d <= limit and d < bestDist then
+			best, bestDist = question.keyIndex[candidate], d
 		end
 	end
 	if best then

@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local Cosmetics = require(Shared.Cosmetics)
+local TextNormalizer = require(ReplicatedStorage.Shared.TextNormalizer)
 local Scoring = require(Shared.Scoring)
 local Chairs = require(Shared.Chairs)
 
@@ -197,7 +198,7 @@ function Economy.init(deps)
 		if not data or data.dailyKey == key or type(text) ~= "string" then
 			return nil
 		end
-		text = string.sub(text, 1, 40)
+		text = TextNormalizer.clip(text, 40)
 		local results = Scoring.evaluate(bank, q, { { playerId = "me", team = 1, text = text } })
 		local r = results[1]
 		local coins = math.max(0, math.floor(r.points * Cosmetics.DAILY_MULTIPLIER))

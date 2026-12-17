@@ -15,6 +15,15 @@ Config.TIERS = {
 	{ key = "r", name = "rare", points = 50, color = { 70, 140, 255 } },
 	{ key = "e", name = "epic", points = 75, color = { 180, 80, 255 } },
 	{ key = "l", name = "legendary", points = 100, color = { 255, 190, 40 } },
+	-- Secreto: a resposta mais escondida de cada pergunta (a última da lista de lendárias,
+	-- ou a lista "s" se a pergunta tiver uma).
+	{ key = "s", name = "secret", points = 150, color = { 255, 70, 190 } },
+}
+
+-- Tentativas: se a resposta não está na lista, o jogador pode tentar de novo até o tempo acabar.
+Config.ATTEMPTS = {
+	MAX_PER_ROUND = 40, -- limite anti-spam
+	MIN_INTERVAL = 0.3, -- segundos entre tentativas
 }
 
 -- Resposta que não está no banco (ou não tem a ver com a pergunta).
@@ -22,16 +31,16 @@ Config.INVALID_POINTS = 0
 -- Jogador que não respondeu a tempo.
 Config.NO_ANSWER_POINTS = 0
 
--- BÔNUS NEGATIVO POR RESPOSTA REPETIDA
--- Quando 2 ou mais jogadores da mesma mesa dão a mesma resposta,
--- cada um deles recebe: pontos_base * MULTIPLIER[n] + PENALTY[n]
--- (n = quantos deram a mesma resposta). Se n passar da tabela, usa o último valor.
+-- RESPOSTA REPETIDA: NUNCA DÁ PONTOS NEGATIVOS, só diminui o que a pessoa ganha.
+-- Para cada outra pessoa que deu a mesma resposta, cada uma perde
+-- STEP_PERCENT% dos pontos da raridade (no mínimo MIN_STEP pontos).
+-- Exemplos com 2 iguais: Comum 10 -> 5 cada | Incomum 25 -> 20 cada | Lendária 100 -> 80 cada.
+-- Uma resposta válida sempre vale pelo menos MIN_POINTS.
 Config.DUPLICATE = {
-	MULTIPLIER = { [1] = 1, [2] = 0.5, [3] = 0.35, [4] = 0.25 },
-	PENALTY = { [1] = 0, [2] = -10, [3] = -20, [4] = -30 },
-	-- Menor pontuação possível em uma rodada por causa da repetição.
-	MIN_ROUND_SCORE = -30,
-	-- Repetição entre colegas do mesmo time também é punida
+	STEP_PERCENT = 20,
+	MIN_STEP = 5,
+	MIN_POINTS = 5,
+	-- Repetição entre colegas do mesmo time também conta
 	-- (incentiva o time a combinar respostas diferentes).
 	PUNISH_TEAMMATES = true,
 }
@@ -45,7 +54,7 @@ Config.TYPO = {
 
 -- Tempos (segundos).
 Config.ANSWER_TIME = 25
-Config.REVEAL_TIME = 7
+Config.REVEAL_TIME = 9
 Config.INTERMISSION = 5
 Config.QUEUE_BOT_FILL_AFTER = 20 -- depois disso, completa a mesa com bots (só em modos casuais)
 
@@ -124,7 +133,8 @@ Config.DYNAMIC_RARITY = {
 		{ minShare = 0.06, tier = "u" },
 		{ minShare = 0.02, tier = "r" },
 		{ minShare = 0.005, tier = "e" },
-		{ minShare = 0, tier = "l" },
+		{ minShare = 0.001, tier = "l" },
+		{ minShare = 0, tier = "s" },
 	},
 }
 

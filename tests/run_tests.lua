@@ -49,7 +49,7 @@ if bank.byId.animals_pet then
 	check(bank:match(q, "dinossauro") == nil, "resposta fora do banco")
 	check(bank:match(q, "") == nil, "vazio")
 
-	-- 3. Pontuação e bônus negativo
+	-- 3. Pontuação e resposta repetida (nunca negativa)
 	local subs = {
 		{ playerId = 1, team = 1, text = "cachorro" },
 		{ playerId = 2, team = 2, text = "dog" },
@@ -59,7 +59,7 @@ if bank.byId.animals_pet then
 	}
 	local r, totals = Scoring.evaluate(bank, q, subs)
 	check(r[1].sharedWith == 2 and r[2].sharedWith == 2, "duplicata detectada entre idiomas")
-	check(r[1].points == 10 * 0.5 + -10, "comum repetido = -5 (obteve " .. tostring(r[1].points) .. ")")
+	check(r[1].points == 5, "comum repetido = 5 (obteve " .. tostring(r[1].points) .. ")")
 	check(r[3].points == 100, "lendário sozinho = 100")
 	check(r[4].invalid and r[4].points == 0, "inválida = 0")
 	check(r[5].points == 0, "sem resposta = 0")
@@ -70,7 +70,28 @@ if bank.byId.animals_pet then
 		{ playerId = 3, team = 3, text = "ajolote" },
 	}
 	local r3 = Scoring.evaluate(bank, q, subs3)
-	check(r3[1].points == math.floor(100 * 0.35 + 0.5) - 20, "lendário x3 = 15 (obteve " .. r3[1].points .. ")")
+	check(r3[1].points == 60, "lendário x3 = 60 (obteve " .. r3[1].points .. ")")
+	check(Scoring.applyDuplicate(25, 2) == 20, "incomum x2 = 20")
+	check(Scoring.applyDuplicate(10, 8) == 5, "comum x8 = 5 (mínimo)")
+	for _, base in ipairs({ 10, 25, 50, 75, 100, 150 }) do
+		for n = 1, 8 do
+			check(Scoring.applyDuplicate(base, n) > 0, "nunca negativo: " .. base .. " x" .. n)
+		end
+	end
+
+	-- Secreta: a última lendária vira "s" e vale 150
+	local secret = bank:match(q, "camaleão")
+	check(secret and secret.tier == "s", "camaleão é Secreta")
+	local rs = Scoring.evaluate(bank, q, { { playerId = 1, team = 1, text = "camaleao" } })
+	check(rs[1].points == 150, "Secreta vale 150")
+	check(Scoring.evaluate(bank, q, { { playerId = 1, team = 1, answerId = "axolotl" } })[1].points == 100, "confirmação por id")
+
+	-- "você quis dizer"
+	check(bank:match(q, "tarant") == nil, "tarant não é aceito direto")
+	local sug = bank:suggest(q, "tarant")
+	check(sug and sug.id == "tarantula", "tarant -> sugere tarântula")
+	check(bank:suggest(q, "xyzqwk") == nil, "lixo não tem sugestão")
+	check(bank:suggest(q, "ab") == nil, "curto demais não tem sugestão")
 
 	-- times: colegas repetindo também são punidos
 	local rt, tt = Scoring.evaluate(bank, q, {
@@ -79,7 +100,7 @@ if bank.byId.animals_pet then
 		{ playerId = 3, team = 2, text = "ouriço" },
 		{ playerId = 4, team = 2, text = "iguana" },
 	})
-	check(tt[1] == 2 * (5 - 10), "time 1 = -10 (obteve " .. tt[1] .. ")")
+	check(tt[1] == 2 * 5, "time 1 = 10 (obteve " .. tt[1] .. ")")
 	check(tt[2] == 100 + 75, "time 2 = 175")
 
 	-- raridade dinâmica

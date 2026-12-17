@@ -5,29 +5,15 @@ local QuestionBank = require(script and script.Parent.QuestionBank or "QuestionB
 
 local Scoring = {}
 
-local function lookup(tbl, n)
-	local value = tbl[n]
-	if value ~= nil then
-		return value
-	end
-	local maxKey = 0
-	for k in pairs(tbl) do
-		if k > maxKey then
-			maxKey = k
-		end
-	end
-	return tbl[maxKey]
-end
-
--- Pontos de uma resposta dada por `n` jogadores ao mesmo tempo.
+-- Pontos de uma resposta dada por `n` jogadores ao mesmo tempo (nunca negativo).
 function Scoring.applyDuplicate(basePoints, n)
 	if n <= 1 then
 		return basePoints
 	end
-	local mult = lookup(Config.DUPLICATE.MULTIPLIER, n)
-	local penalty = lookup(Config.DUPLICATE.PENALTY, n)
-	local points = math.floor(basePoints * mult + 0.5) + penalty
-	return math.max(points, Config.DUPLICATE.MIN_ROUND_SCORE)
+	local cfg = Config.DUPLICATE
+	local step = math.max(cfg.MIN_STEP, math.floor(basePoints * cfg.STEP_PERCENT / 100 + 0.5))
+	local points = basePoints - step * (n - 1)
+	return math.max(points, math.min(cfg.MIN_POINTS, basePoints))
 end
 
 --[[
@@ -48,13 +34,15 @@ function Scoring.evaluate(bank, question, submissions, tierOverride)
 	local counts = {}
 	for i, sub in ipairs(submissions) do
 		local answer = nil
-		if sub.text and sub.text ~= "" then
+		if sub.answerId then
+			answer = question.answerById and question.answerById[sub.answerId]
+		elseif sub.text and sub.text ~= "" then
 			answer = bank:match(question, sub.text)
 		end
 		local result = {
 			playerId = sub.playerId,
 			team = sub.team,
-			answered = sub.text ~= nil and sub.text ~= "",
+			answered = answer ~= nil or (sub.text ~= nil and sub.text ~= ""),
 			answer = answer,
 			answerId = answer and answer.id or nil,
 		}

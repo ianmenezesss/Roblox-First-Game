@@ -6,7 +6,7 @@ local Bots = {}
 local NAMES = { "Noobinho", "Cerebrito", "QuizBot", "Pensador", "Sabichão", "Curioso", "Nerdola", "Chutador" }
 
 -- chance de cada tier ser escolhido pelo bot
-local TIER_WEIGHTS = { c = 45, u = 25, r = 15, e = 10, l = 5 }
+local TIER_WEIGHTS = { c = 45, u = 25, r = 15, e = 10, l = 5, s = 1 }
 local NO_ANSWER_CHANCE = 0.08
 
 function Bots.makeName(index)

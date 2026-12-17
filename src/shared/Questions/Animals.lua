@@ -1,6 +1,7 @@
 -- Formato de cada resposta: "pt|en|es". Apelidos separados por "/".
 -- Se não houver "|", o mesmo texto vale para todos os idiomas.
--- Tiers: c = comum, u = incomum, r = raro, e = épico, l = lendário.
+-- Tiers: c = comum, u = incomum, r = raro, e = épico, l = lendário, s = secreto
+-- (sem lista "s", a última lendária vira a Secreta).
 return {
 	id = "animals",
 	icon = "🐾",

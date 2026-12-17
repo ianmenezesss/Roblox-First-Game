@@ -269,9 +269,11 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 -- Painel da mesa (quando a pessoa está sentada)
-remotes.TableAction.OnServerEvent:Connect(function(player, action)
+remotes.TableAction.OnServerEvent:Connect(function(player, action, arg)
 	if action == "bots" then
 		Tables.playWithBots(player)
+	elseif action == "themes" then
+		Tables.setThemes(player, arg)
 	end
 end)
 

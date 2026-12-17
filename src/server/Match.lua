@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local Scoring = require(Shared.Scoring)
+local TextNormalizer = require(Shared.TextNormalizer)
 
 local Bots = require(script.Parent.Bots)
 local PlayerData = require(script.Parent.PlayerData)
@@ -111,20 +112,77 @@ function Match:totalRoundsLabel()
 	return self.mode.rounds
 end
 
--- Chamado pelo servidor quando o jogador envia uma resposta.
-function Match:submit(player, text)
+-- Chamado pelo servidor quando o jogador envia uma tentativa.
+-- data: texto digitado, ou { text = "..." }, { confirm = answerId } ("você quis dizer") ou { skip = true }.
+-- Resposta fora da lista não trava: o jogador recebe "notfound" (ou uma sugestão) e tenta de novo.
+function Match:submit(player, data)
 	local entry = self.byPlayer[player]
-	if not entry or not entry.alive or not self.accepting then
+	if not entry or not entry.alive or not self.accepting or not self.question then
 		return
 	end
 	if self.answers[entry.id] ~= nil then
-		return -- só uma resposta por rodada
+		return -- já travou a resposta desta rodada
 	end
-	if type(text) ~= "string" then
+	local now = os.clock()
+	if entry.lastTry and now - entry.lastTry < Config.ATTEMPTS.MIN_INTERVAL then
 		return
 	end
-	text = string.sub(text, 1, MAX_ANSWER_LENGTH)
-	self.answers[entry.id] = text
+	entry.lastTry = now
+	entry.tries = (entry.tries or 0) + 1
+	if entry.tries > Config.ATTEMPTS.MAX_PER_ROUND then
+		return
+	end
+	if type(data) == "string" then
+		data = { text = data }
+	end
+	if type(data) ~= "table" then
+		return
+	end
+	local question = self.question
+	local lang = self.deps.languageOf(player)
+
+	if data.skip == true then
+		self.answers[entry.id] = { text = "", skipped = true }
+		self.deps.send(player, "attempt", { status = "skipped" })
+		self:broadcast("locked", { id = entry.id })
+		return
+	end
+
+	local answer
+	if type(data.confirm) == "string" then
+		answer = question.answerById[data.confirm]
+		-- só aceita a confirmação da sugestão que o servidor mandou para este jogador
+		if not answer or entry.suggested ~= answer.id then
+			return
+		end
+	elseif type(data.text) == "string" then
+		local text = TextNormalizer.clip(data.text, MAX_ANSWER_LENGTH)
+		if string.match(text, "^%s*$") then
+			return
+		end
+		answer = self.bank:match(question, text)
+		if not answer then
+			local suggestion = self.bank:suggest(question, text)
+			if suggestion then
+				entry.suggested = suggestion.id
+				self.deps.send(player, "attempt", {
+					status = "suggest",
+					text = text,
+					suggestion = self.bank:getAnswerName(suggestion, lang),
+					answerId = suggestion.id,
+				})
+			else
+				self.deps.send(player, "attempt", { status = "notfound", text = text })
+			end
+			return
+		end
+	else
+		return
+	end
+
+	self.answers[entry.id] = { answerId = answer.id }
+	self.deps.send(player, "attempt", { status = "locked", answer = self.bank:getAnswerName(answer, lang) })
+	self:broadcast("locked", { id = entry.id })
 end
 
 function Match:playerLeft(player)
@@ -175,6 +233,10 @@ function Match:playRound()
 	end
 
 	self.answers = {}
+	self.question = question
+	for _, p in ipairs(self.participants) do
+		p.tries, p.lastTry, p.suggested = 0, nil, nil
+	end
 	self.accepting = true
 	local alive = self:alive()
 	local theme = self.bank.themeById[question.theme]
@@ -198,7 +260,9 @@ function Match:playRound()
 		elseif p.isBot then
 			task.delay(Bots.thinkTime(self.rng, Config.ANSWER_TIME), function()
 				if self.accepting and self.answers[p.id] == nil then
-					self.answers[p.id] = Bots.pickAnswer(self.bank, question, self.rng) or ""
+					local text = Bots.pickAnswer(self.bank, question, self.rng)
+					self.answers[p.id] = { text = text or "", skipped = text == nil }
+					self:broadcast("locked", { id = p.id })
 				end
 			end)
 		end
@@ -220,11 +284,13 @@ function Match:playRound()
 		task.wait(0.25)
 	end
 	self.accepting = false
+	self.question = nil
 
 	-- pontuação
 	local submissions = {}
 	for _, p in ipairs(alive) do
-		table.insert(submissions, { playerId = p.id, team = p.team, text = self.answers[p.id] })
+		local a = self.answers[p.id]
+		table.insert(submissions, { playerId = p.id, team = p.team, text = a and a.text, answerId = a and a.answerId })
 	end
 	local results = Scoring.evaluate(self.bank, question, submissions, tierOverride)
 	local byId = {}
@@ -252,8 +318,9 @@ function Match:playRound()
 			if r.answer then
 				shown = self.bank:getAnswerName(r.answer, lang)
 			elseif r.invalid and viewer.id == r.playerId then
-				shown = self.answers[r.playerId]
+				shown = self.answers[r.playerId] and self.answers[r.playerId].text
 			end
+			local given = self.answers[r.playerId]
 			table.insert(rows, {
 				id = r.playerId,
 				name = p.name,
@@ -264,6 +331,7 @@ function Match:playRound()
 				invalid = r.invalid or false,
 				answered = r.answered,
 				tier = r.tier and TIER_NAME[r.tier] or nil,
+				skipped = given ~= nil and given.skipped == true,
 				basePoints = r.basePoints,
 				sharedWith = r.sharedWith,
 				points = r.points,

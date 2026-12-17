@@ -86,6 +86,42 @@ local function unseatAll(state)
 	end
 end
 
+-- Limpa a lista de temas: só ids que existem; "general" (ou lista vazia) = todos.
+local function cleanThemes(list)
+	local clean = {}
+	if type(list) == "table" then
+		for _, id in ipairs(list) do
+			if type(id) == "string" and (id == "general" or deps.bank.themeById[id]) and not table.find(clean, id) then
+				table.insert(clean, id)
+			end
+			if #clean >= 20 then
+				break
+			end
+		end
+	end
+	if #clean == 0 or table.find(clean, "general") then
+		return { "general" }
+	end
+	return clean
+end
+
+local function leaderOf(state)
+	return state.sitOrder[1]
+end
+
+-- Conta para todos da mesa quem é o líder e quais temas estão valendo.
+local function sendTableInfo(state)
+	local leader = leaderOf(state)
+	state.model:SetAttribute("Leader", leader and leader.DisplayName or "")
+	for _, o in ipairs(occupants(state)) do
+		deps.send(o.player, "tableInfo", {
+			leader = leader and leader.DisplayName or "",
+			isLeader = leader == o.player,
+			themes = state.themes or { "general" },
+		})
+	end
+end
+
 local function finishTable(state)
 	for _, o in ipairs(occupants(state)) do
 		matchOfPlayer[o.player] = nil
@@ -140,23 +176,8 @@ local function startMatch(state, allowBots)
 		end
 	end
 
-	-- votação de temas: os mais escolhidos por quem está na mesa
-	local votes, best = {}, 0
-	for _, o in ipairs(list) do
-		for _, id in ipairs(deps.themesOf(o.player)) do
-			votes[id] = (votes[id] or 0) + 1
-			best = math.max(best, votes[id])
-		end
-	end
-	local themes = {}
-	for id, n in pairs(votes) do
-		if n == best then
-			table.insert(themes, id)
-		end
-	end
-	if #themes == 0 or table.find(themes, "general") then
-		themes = { "general" }
-	end
+	-- temas: quem decide é o líder da mesa (o primeiro que sentou)
+	local themes = state.themes or { "general" }
 
 	for _, seat in ipairs(state.seats) do
 		if not state.occupants[seat] then
@@ -228,7 +249,12 @@ local function onSeatChanged(state, seat)
 	if previous == player then
 		return
 	end
+	local oldLeader = leaderOf(state)
 	if previous then
+		local i = table.find(state.sitOrder, previous)
+		if i then
+			table.remove(state.sitOrder, i)
+		end
 		state.occupants[seat] = nil
 		paintSeat(seat, nil)
 		if state.match then
@@ -242,9 +268,18 @@ local function onSeatChanged(state, seat)
 			deps.onSeated(player)
 		end
 		state.occupants[seat] = player
+		if not table.find(state.sitOrder, player) then
+			table.insert(state.sitOrder, player)
+		end
 		paintSeat(seat, player)
 		deps.send(player, "seated", { mode = state.modeId })
 	end
+	local newLeader = leaderOf(state)
+	if newLeader ~= oldLeader and not state.match then
+		-- novo líder: a mesa começa com os temas que ele deixou salvos
+		state.themes = newLeader and cleanThemes(deps.themesOf(newLeader)) or nil
+	end
+	sendTableInfo(state)
 	local count = #occupants(state)
 	if count == 0 then
 		state.waitingSince = nil
@@ -275,6 +310,21 @@ function Tables.playWithBots(player)
 	return false
 end
 
+-- O líder da mesa escolhe os temas (antes da partida começar).
+function Tables.setThemes(player, list)
+	for _, state in pairs(states) do
+		if leaderOf(state) == player then
+			if state.match then
+				return false
+			end
+			state.themes = cleanThemes(list)
+			sendTableInfo(state)
+			return true
+		end
+	end
+	return false
+end
+
 function Tables.matchOf(player)
 	return matchOfPlayer[player]
 end
@@ -292,6 +342,8 @@ function Tables.init(folder, dependencies)
 				mode = mode,
 				seats = seatsOf(model),
 				occupants = {},
+				sitOrder = {}, -- ordem de chegada: o primeiro é o líder
+				themes = nil,
 				needed = model:GetAttribute("Needed"),
 			}
 			states[model] = state
