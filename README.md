@@ -106,8 +106,17 @@ Para criar um tema novo, crie outro arquivo em `src/shared/Questions/`. Ele apar
 - `lua tests/run_tests.lua` checa o banco (traduções, raridades, palavras repetidas), o reconhecimento de respostas, a pontuação e o seletor de temas.
 - `python3 tests/sim/build.py . && luau tests/sim/bundle.lua` simula partidas completas de Duelo, Duplas, Mesa de 5, Batalha e Treino.
 
+## O mapa e a HUD
+
+O mapa é montado por código quando o servidor liga (`src/server/World.lua`). Não precisa construir nada no Studio.
+
+- **Mesas físicas:** basta sentar numa cadeira para entrar. Tem duelos 1v1, duplas 2v2, times 3v3 e 4v4, mesas de 3 a 7, uma mesa de 8 no Palco Principal, uma Arena de Batalha e 4 mesas de treino contra bots perto da entrada. Cada mesa mostra uma placa com o modo, quantos estão sentados (ex.: 1/2) e o estado (esperando, "bots em 12s", "começa em 3...", "Rodada 2/7"). Para sair da mesa, é só pular.
+- **HUD:** moedas no topo e, embaixo, os botões Loja, Inventário, Estatísticas e Configurações (onde se troca o idioma). À direita ficam a Pergunta Diária, o Baú Grátis (a cada 4 horas) e o botão Temas, que define os temas preferidos e vale como voto quando a partida começa.
+- **No mapa:** a barraca da Loja, o Baú Grátis, o pedestal da Pergunta Diária e um quadro com o Top 10 de vitórias.
+- **Cosméticos originais** (`src/shared/Cosmetics.lua`): títulos acima da cabeça, cores de cadeira e emblemas que aparecem ao lado das suas respostas. Tudo é comprado com moedas ganhas jogando, sem sorteio.
+
 ## Próximos passos
 
-- Mesas físicas no mapa (sentar numa cadeira entra na fila do modo daquela mesa).
-- Loja de cosméticos com moedas (cadeiras, efeitos de resposta), recompensa diária e quadros de ranking no lobby.
+- Trocar as peças simples do mapa por modelos mais bonitos (o código continua funcionando, desde que a pasta `Workspace.Tables` mantenha os atributos e as cadeiras).
+- Sons, efeitos ao revelar respostas lendárias e música.
 - Mais perguntas, novos temas e mais idiomas.

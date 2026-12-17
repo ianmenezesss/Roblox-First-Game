@@ -52,6 +52,7 @@ function Match.new(deps, modeId, participants, themeIds)
 			name = p.name,
 			isBot = p.isBot,
 			team = p.team,
+			badge = p.badge,
 			total = 0,
 			alive = true,
 			left = false,
@@ -98,7 +99,7 @@ end
 function Match:roster()
 	local list = {}
 	for _, p in ipairs(self.participants) do
-		table.insert(list, { id = p.id, name = p.name, team = p.team, isBot = p.isBot, total = p.total, alive = p.alive })
+		table.insert(list, { id = p.id, name = p.name, team = p.team, isBot = p.isBot, total = p.total, alive = p.alive, badge = p.badge, isYou = false })
 	end
 	return list
 end
@@ -164,6 +165,9 @@ end
 
 function Match:playRound()
 	self.round += 1
+	if self.deps.onRound then
+		self.deps.onRound(self.round, self:totalRoundsLabel())
+	end
 	local question = self:pickQuestion()
 	local okOverride, tierOverride = pcall(RarityStats.tierOverride, question.id)
 	if not okOverride then
@@ -254,6 +258,8 @@ function Match:playRound()
 				id = r.playerId,
 				name = p.name,
 				team = p.team,
+				badge = p.badge,
+				isYou = viewer.id == r.playerId,
 				answer = shown,
 				invalid = r.invalid or false,
 				answered = r.answered,

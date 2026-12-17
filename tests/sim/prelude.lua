@@ -52,4 +52,4 @@ Random = { new = function()
   }
 end }
 function warn(...) print("WARN", ...) end
-Instance = { new = function() return {} end }
+Instance = { new = function() return { Fire = function() end, Event = { Connect = function() end } } end }

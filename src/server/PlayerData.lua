@@ -28,7 +28,11 @@ local function defaultData()
 		bestStreak = 0,
 		bestScore = 0,
 		seen = {}, -- lista dos ids das últimas perguntas vistas
-		lastDaily = 0,
+		owned = {}, -- [itemId] = true
+		equipped = {}, -- [slot] = itemId
+		lastChest = 0, -- os.time() do último baú
+		dailyKey = "", -- data (UTC) da última pergunta diária respondida
+		themes = { "general" }, -- temas preferidos (votam quando a partida começa)
 	}
 end
 
@@ -84,6 +88,9 @@ function PlayerData.save(player)
 	end
 end
 
+-- Avisado quando moedas/estatísticas mudam (Economy usa para atualizar a HUD).
+PlayerData.changed = Instance.new("BindableEvent")
+
 function PlayerData.updateLeaderstats(player)
 	local data = cache[player.UserId]
 	if not data then
@@ -103,6 +110,7 @@ function PlayerData.updateLeaderstats(player)
 	stats.Wins.Value = data.wins
 	stats.Streak.Value = data.streak
 	stats.Coins.Value = data.coins
+	PlayerData.changed:Fire(player)
 end
 
 function PlayerData.seenSet(player)
