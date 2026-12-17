@@ -484,10 +484,11 @@ local function buildShowcase(hub, cz)
 		table.insert(showcase.slots, { x = x, z = cz, pedestal = pedestal, ring = ring })
 	end
 	-- painel grande com o relógio
-	local board = part({ Name = "ShowcaseBoard", Size = Vector3.new(34, 9, 1), CFrame = CFrame.new(0, Y + 17, cz - 6), Color = Color3.fromRGB(40, 60, 120), Parent = hub })
-	part({ Name = "ShowcaseBoardFrame", Size = Vector3.new(35.2, 10.2, 0.8), CFrame = CFrame.new(0, Y + 17, cz - 6.2), Color = P.gold, Material = Enum.Material.Foil, Parent = hub })
+	-- (bem alto, para as placas de nome das cadeiras ficarem embaixo dele sem cobrir)
+	local board = part({ Name = "ShowcaseBoard", Size = Vector3.new(34, 9, 1), CFrame = CFrame.new(0, Y + 23, cz - 6), Color = Color3.fromRGB(40, 60, 120), Parent = hub })
+	part({ Name = "ShowcaseBoardFrame", Size = Vector3.new(35.2, 10.2, 0.8), CFrame = CFrame.new(0, Y + 23, cz - 6.2), Color = P.gold, Material = Enum.Material.Foil, Parent = hub })
 	for _, x in ipairs({ -16, 16 }) do
-		part({ Name = "ShowcasePole", Size = Vector3.new(1, 14, 1), CFrame = CFrame.new(x, Y + 7, cz - 6.2), Color = P.gold, Material = Enum.Material.Foil, Parent = hub })
+		part({ Name = "ShowcasePole", Size = Vector3.new(1, 20, 1), CFrame = CFrame.new(x, Y + 10, cz - 6.2), Color = P.gold, Material = Enum.Material.Foil, Parent = hub })
 	end
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Back
@@ -525,7 +526,7 @@ function World.tickShowcase(now)
 	end
 	local offers, secondsLeft = Chairs.hourlyShop(now)
 	local hour = math.floor(now / 3600)
-	showcase.timerLabel.Text = string.format("TROCA EM / NEW IN  %02d:%02d", math.floor(secondsLeft / 60), secondsLeft % 60)
+	showcase.timerLabel.Text = string.format("⏳ %02d:%02d", math.floor(secondsLeft / 60), secondsLeft % 60)
 	if showcase.hour == hour then
 		return
 	end
@@ -536,6 +537,9 @@ function World.tickShowcase(now)
 		end
 		if slot.label then
 			slot.label:Destroy()
+		end
+		if slot.anchor then
+			slot.anchor:Destroy()
 		end
 		local offer = offers[i]
 		local item = offer and Chairs.BY_ID[offer.id]
@@ -548,16 +552,22 @@ function World.tickShowcase(now)
 			local rc = Color3.fromRGB(rarity.color[1], rarity.color[2], rarity.color[3])
 			slot.ring.Color = rc
 			-- nome e preço (no idioma de quem olha: o cliente troca o texto pelo atributo)
+			-- a placa fica num ponto invisível acima da cadeira (o pedestal é um cilindro
+			-- deitado, então o "para cima" dele aponta para o lado) e sempre na frente de tudo
+			local anchor = part({ Name = "ShowcaseLabelAnchor", Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(slot.x, Y + 14.5, slot.z + 1),
+				Transparency = 1, CanCollide = false, CanQuery = false, Parent = slot.pedestal.Parent })
+			slot.anchor = anchor
 			local bb = Instance.new("BillboardGui")
 			bb.Name = "ShowcaseLabel"
-			bb.Size = UDim2.fromOffset(220, 90)
-			bb.StudsOffsetWorldSpace = Vector3.new(0, 13, 0)
-			bb.MaxDistance = 90
-			bb.Adornee = slot.pedestal
+			bb.Size = UDim2.new(10.5, 0, 4.4, 0) -- em studs: cresce e diminui com a distância, sem cortar
+			bb.AlwaysOnTop = true
+			bb.LightInfluence = 0
+			bb.MaxDistance = 140
+			bb.Adornee = anchor
 			bb:SetAttribute("ChairId", item.id)
 			bb:SetAttribute("Price", offer.price)
 			bb:SetAttribute("Discount", offer.discount)
-			bb.Parent = slot.pedestal
+			bb.Parent = anchor
 			slot.label = bb
 		end
 	end

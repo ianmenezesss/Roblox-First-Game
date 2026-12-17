@@ -1078,10 +1078,14 @@ local function setupShowcaseLabel(bb)
 	end
 	local rarity = RARITY[item.rarity]
 	local discount = bb:GetAttribute("Discount") or 0
-	label({ Size = UDim2.new(1, 0, 0.4, 0), Text = item.name, Font = Enum.Font.LuckiestGuy, MaxText = 26, TextStrokeTransparency = 0, Parent = bb })
-	label({ Size = UDim2.new(1, 0, 0.26, 0), Position = UDim2.fromScale(0, 0.38), Text = t("rarity_" .. item.rarity), TextColor3 = rarity and rarity.color or C.text,
-		Font = Enum.Font.LuckiestGuy, MaxText = 20, TextStrokeTransparency = 0, Parent = bb })
-	label({ Size = UDim2.new(1, 0, 0.34, 0), Position = UDim2.fromScale(0, 0.64), Font = Enum.Font.LuckiestGuy, MaxText = 24, TextStrokeTransparency = 0, TextColor3 = C.accent, Parent = bb,
+	-- placa com fundo escuro e borda da cor da raridade (o texto encolhe para caber, nunca corta)
+	local plate = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(24, 20, 60), BackgroundTransparency = 0.15, Parent = bb },
+		{ make("UICorner", { CornerRadius = UDim.new(0.18, 0) }), stroke(rarity and rarity.color or C.accent, 3),
+			make("UIPadding", { PaddingTop = UDim.new(0.06, 0), PaddingBottom = UDim.new(0.06, 0), PaddingLeft = UDim.new(0.05, 0), PaddingRight = UDim.new(0.05, 0) }) })
+	label({ Size = UDim2.new(1, 0, 0.42, 0), Text = item.name, Font = Enum.Font.LuckiestGuy, MaxText = 40, TextStrokeTransparency = 0, Parent = plate })
+	label({ Size = UDim2.new(1, 0, 0.26, 0), Position = UDim2.fromScale(0, 0.42), Text = t("rarity_" .. item.rarity), TextColor3 = rarity and rarity.color or C.text,
+		Font = Enum.Font.LuckiestGuy, MaxText = 30, TextStrokeTransparency = 0, Parent = plate })
+	label({ Size = UDim2.new(1, 0, 0.32, 0), Position = UDim2.fromScale(0, 0.68), Font = Enum.Font.LuckiestGuy, MaxText = 34, TextStrokeTransparency = 0, TextColor3 = C.accent, Parent = plate,
 		Text = "🪙 " .. formatCoins(bb:GetAttribute("Price") or 0) .. (discount > 0 and ("  -" .. discount .. "%") or "") })
 end
 for _, d in ipairs(Workspace:GetDescendants()) do
