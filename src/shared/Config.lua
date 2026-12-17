@@ -45,12 +45,15 @@ Config.DUPLICATE = {
 	PUNISH_TEAMMATES = true,
 }
 
--- Erros de digitação: distância de edição máxima aceita conforme o tamanho da palavra.
+-- Erros de digitação: 0 = só aceita a palavra exata (ou a tradução dela).
+-- Ninguém é "corrigido" para outra resposta parecida (ex.: "gato" nunca vira "pato").
+-- Acentos, maiúsculas, hífens, espaços e artigos ("o", "the", "el") são ignorados,
+-- e o plural simples ("gatos" -> "gato") também vale.
 Config.TYPO = {
-	{ maxLength = 3, maxDistance = 0 },
-	{ maxLength = 6, maxDistance = 1 },
-	{ maxLength = 99, maxDistance = 2 },
+	{ maxLength = 99, maxDistance = 0 },
 }
+-- "Você quis dizer...?" desligado: o jogo não ajuda a achar a resposta certa.
+Config.SUGGESTIONS = false
 
 -- Tempos (segundos).
 Config.ANSWER_TIME = 25

@@ -162,7 +162,7 @@ function Match:submit(player, data)
 		end
 		answer = self.bank:match(question, text)
 		if not answer then
-			local suggestion = self.bank:suggest(question, text)
+			local suggestion = Config.SUGGESTIONS and self.bank:suggest(question, text) or nil
 			if suggestion then
 				entry.suggested = suggestion.id
 				self.deps.send(player, "attempt", {

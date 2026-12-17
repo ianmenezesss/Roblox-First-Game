@@ -177,6 +177,13 @@ function QuestionBank:match(question, rawText)
 	if exact then
 		return exact, 0
 	end
+	-- plural simples: "gatos" -> "gato", "leões"/"leoes" -> "leao" não, mas "flores" -> "flor"
+	if #key > 3 and string.sub(key, -1) == "s" then
+		local single = question.keyIndex[string.sub(key, 1, -2)] or question.keyIndex[string.sub(key, 1, -3)]
+		if single then
+			return single, 0
+		end
+	end
 	local allowed = TextNormalizer.allowedTypos(key, Config.TYPO)
 	if allowed == 0 then
 		return nil
