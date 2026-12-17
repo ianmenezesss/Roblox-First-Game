@@ -72,60 +72,51 @@ local function updateAttributes(state)
 	model:SetAttribute("Names", table.concat(names, ", "))
 end
 
-local function unseatAll(state)
-	for _, seat in ipairs(state.seats) do
-		local _, humanoid = playerOnSeat(seat)
-		local weld = seat:FindFirstChild("SeatWeld")
-		if weld then
-			weld:Destroy()
+-- Tela de espera depois da partida: ninguém levanta sozinho. Cada um clica
+-- "Pronto" (ou "Sair"); quando todos que estão sentados ficam prontos, começa outra.
+local function sendPostMatch(state)
+	local list = occupants(state)
+	local readyCount = 0
+	local players = {}
+	for _, o in ipairs(list) do
+		local isReady = state.ready[o.player] == true
+		if isReady then
+			readyCount += 1
 		end
-		if humanoid then
-			humanoid.Sit = false
-			humanoid.Jump = true
-		end
+		table.insert(players, { name = o.player.DisplayName, ready = isReady })
 	end
-end
-
--- Limpa a lista de temas: só ids que existem; "general" (ou lista vazia) = todos.
-local function cleanThemes(list)
-	local clean = {}
-	if type(list) == "table" then
-		for _, id in ipairs(list) do
-			if type(id) == "string" and (id == "general" or deps.bank.themeById[id]) and not table.find(clean, id) then
-				table.insert(clean, id)
-			end
-			if #clean >= 20 then
-				break
-			end
-		end
-	end
-	if #clean == 0 or table.find(clean, "general") then
-		return { "general" }
-	end
-	return clean
-end
-
-local function leaderOf(state)
-	return state.sitOrder[1]
-end
-
--- Conta para todos da mesa quem é o líder e quais temas estão valendo.
-local function sendTableInfo(state)
-	local leader = leaderOf(state)
-	state.model:SetAttribute("Leader", leader and leader.DisplayName or "")
-	for _, o in ipairs(occupants(state)) do
-		deps.send(o.player, "tableInfo", {
-			leader = leader and leader.DisplayName or "",
-			isLeader = leader == o.player,
-			themes = state.themes or { "general" },
+	for _, o in ipairs(list) do
+		deps.send(o.player, "postMatch", {
+			players = players,
+			readyCount = readyCount,
+			total = #list,
+			youReady = state.ready[o.player] == true,
+			mode = state.modeId,
 		})
 	end
 end
 
-local function finishTable(state)
-	for _, o in ipairs(occupants(state)) do
-		matchOfPlayer[o.player] = nil
+local tryStart -- definido mais abaixo
+
+local function checkAllReady(state)
+	if not state.postMatch or state.match or state.counting then
+		return
 	end
+	local list = occupants(state)
+	if #list == 0 then
+		state.postMatch = false
+		return
+	end
+	for _, o in ipairs(list) do
+		if not state.ready[o.player] then
+			return
+		end
+	end
+	state.postMatch = false
+	task.spawn(tryStart, state, true)
+end
+
+local function finishTable(state)
 	if state.match then
 		for player, m in pairs(matchOfPlayer) do
 			if m == state.match then
@@ -138,14 +129,19 @@ local function finishTable(state)
 	state.model:SetAttribute("State", "waiting")
 	state.model:SetAttribute("Round", 0)
 	state.model:SetAttribute("Countdown", 0)
-	task.wait(3) -- deixa o resultado na tela antes de levantar
-	unseatAll(state)
+	task.wait(5) -- deixa o resultado na tela
 	for _, seat in ipairs(state.seats) do
 		seat.Disabled = false
 	end
 	state.counting = false
-	state.waitingSince = (#occupants(state) > 0) and os.clock() or nil
+	state.postMatch = #occupants(state) > 0
+	state.ready = {}
+	state.waitingSince = nil
 	updateAttributes(state)
+	if state.postMatch then
+		state.model:SetAttribute("State", "ready")
+		sendPostMatch(state)
+	end
 end
 
 local function startMatch(state, allowBots)
@@ -154,6 +150,8 @@ local function startMatch(state, allowBots)
 	if #list == 0 then
 		return false
 	end
+	state.postMatch = false
+	state.ready = {}
 	local participants = {}
 	local botIndex = 0
 	if mode.bots then
@@ -218,7 +216,7 @@ local function startMatch(state, allowBots)
 	return true
 end
 
-local function tryStart(state, allowBots)
+function tryStart(state, allowBots)
 	if state.match or state.counting then
 		return
 	end
@@ -256,6 +254,7 @@ local function onSeatChanged(state, seat)
 			table.remove(state.sitOrder, i)
 		end
 		state.occupants[seat] = nil
+		state.ready[previous] = nil
 		paintSeat(seat, nil)
 		if state.match then
 			state.match:playerLeft(previous)
@@ -287,11 +286,37 @@ local function onSeatChanged(state, seat)
 		state.waitingSince = os.clock()
 	end
 	updateAttributes(state)
+	if state.postMatch then
+		-- entre partidas: quem chega também vê a tela de "Pronto"
+		if count == 0 then
+			state.postMatch = false
+			state.model:SetAttribute("State", "waiting")
+		else
+			sendPostMatch(state)
+			checkAllReady(state)
+		end
+		return
+	end
 	if not state.match then
 		if count >= state.needed or (state.mode.bots and count >= 1) then
 			task.spawn(tryStart, state, state.mode.bots == true)
 		end
 	end
+end
+
+-- Botão "Pronto" da tela de espera
+function Tables.setReady(player)
+	for _, state in pairs(states) do
+		for _, p in pairs(state.occupants) do
+			if p == player and state.postMatch then
+				state.ready[player] = true
+				sendPostMatch(state)
+				checkAllReady(state)
+				return true
+			end
+		end
+	end
+	return false
 end
 
 -- Botão "Jogar com bots" do painel da mesa: começa já, completando com bots
@@ -300,6 +325,7 @@ function Tables.playWithBots(player)
 		for _, p in pairs(state.occupants) do
 			if p == player then
 				if not state.match and not state.counting then
+					state.postMatch = false
 					task.spawn(tryStart, state, true)
 					return true
 				end
@@ -343,6 +369,8 @@ function Tables.init(folder, dependencies)
 				seats = seatsOf(model),
 				occupants = {},
 				sitOrder = {}, -- ordem de chegada: o primeiro é o líder
+				ready = {}, -- [player] = true na tela de espera
+				postMatch = false,
 				themes = nil,
 				needed = model:GetAttribute("Needed"),
 			}
@@ -360,7 +388,7 @@ function Tables.init(folder, dependencies)
 		while true do
 			task.wait(1)
 			for _, state in pairs(states) do
-				if not state.match and not state.counting and state.waitingSince then
+				if not state.match and not state.counting and not state.postMatch and state.waitingSince then
 					local left = Config.QUEUE_BOT_FILL_AFTER - (os.clock() - state.waitingSince)
 					state.model:SetAttribute("BotsIn", math.max(0, math.ceil(left)))
 					if left <= 0 then

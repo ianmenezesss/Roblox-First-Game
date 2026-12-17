@@ -274,6 +274,8 @@ remotes.TableAction.OnServerEvent:Connect(function(player, action, arg)
 		Tables.playWithBots(player)
 	elseif action == "themes" then
 		Tables.setThemes(player, arg)
+	elseif action == "ready" then
+		Tables.setReady(player)
 	end
 end)
 
