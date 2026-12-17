@@ -118,12 +118,11 @@ Para criar um tema novo, crie outro arquivo em `src/shared/Questions/`. Ele apar
 
 ## O mapa e a HUD
 
-O mapa é montado por código quando o servidor liga (`src/server/World.lua`). Não precisa construir nada no Studio. São ilhas tropicais flutuando num mar azul, de dia, com gramado, areia, penhascos, coqueiros, flores, balões de ar quente e pontes de madeira. Quem cai no mar volta para a Praça.
+O mapa é montado por código quando o servidor liga (`src/server/World.lua`). Não precisa construir nada no Studio. É uma ilha tropical grande flutuando num mar azul, de dia. Quem cai no mar volta para o começo.
 
-- **Praça das Ideias (início):** a Lâmpada das Ideias numa fonte, a Vitrine da Hora (4 pedestais com as cadeiras da hora e um painel com o relógio "TROCA EM"), a Máquina de Cadeiras (máquina de cápsulas), a Barraca de Estilo, o Baú Grátis, o Poço da Pergunta do Dia e um placar do top global.
-- **Ilha das Mesas:** mesas de madeira em pátios de pedra, com o Coreto (mesa de 8) no centro. Cada mesa tem uma placa grande flutuando com o modo, quantos estão sentados (ex.: 1/2) e o estado. Ao sentar aparece o painel da mesa: Jogar com bots, Temas, Convidar amigos e Sair da mesa.
-- **Arena Ranqueada:** coliseu de arenito com bandeiras, mesas de mármore, balcão da fila e placar gigante com o Top 10 da temporada.
-- **Torre do Cérebro (parkour):** 42 plataformas coloridas em espiral em volta de uma pilha de livros gigantes, com plataformas que se movem, espinhos e um checkpoint (bandeira) a cada 7. No topo há um baú com 150 moedas (1 vez por dia) e o título "Escalador do Cérebro".
+- **Ilha principal:** a chegada fica no sul, com a Lâmpada das Ideias, o Baú Grátis e o Poço da Pergunta do Dia. Um caminho largo atravessa a ilha. Dos dois lados ficam poucas mesas de madeira, bem espaçadas: 6 duelos 1v1, 2 de treino com bots, 2 de duplas, 1 mesa de 4 e 1 de batalha. Cada mesa tem uma placa grande com o modo, quantos estão sentados e o estado. Ao sentar aparece o painel da mesa: Jogar com bots, Temas, Convidar amigos e Sair da mesa. No fundo (norte) ficam a Vitrine da Hora, a Máquina de Cadeiras, a Barraca de Estilo e o placar do top global.
+- **Arena Ranqueada:** colada no lado oeste da ilha, sem ponte. Tem portão de entrada, balcão da fila, mesas de mármore e um placar gigante com o Top 10 da temporada.
+- **Torre do Cérebro (parkour):** um cantinho colado no lado leste. São 42 plataformas em volta de uma pilha de livros gigantes, com um checkpoint a cada 7 e um baú de 150 moedas no topo (1 vez por dia).
 - **HUD:** cartão de perfil no canto (foto, divisão e barra de pontos), moedas no topo e uma grade de botões grandes e coloridos à esquerda: Ranqueada, Áreas, Máquina de Cadeiras, Loja da Hora, Estilo, Inventário, Estatísticas e Configurações. À direita ficam a Pergunta Diária, o Baú Grátis e os Temas.
 
 ### Quer um visual ainda melhor?

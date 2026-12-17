@@ -1,9 +1,8 @@
--- Constrói o mapa por código: ilhas tropicais flutuando num mar azul, de dia.
---   Praça das Ideias (chegada): Lâmpada das Ideias, Vitrine da Hora, Máquina de Cadeiras,
---     Barraca de Estilo, baú, pergunta diária e placar
---   Ilha das Mesas (leste): mesas de madeira em pátios, com o Coreto no centro
---   Arena Ranqueada (oeste): coliseu de arenito com as mesas ranqueadas e o placar global
---   Torre do Cérebro (sul): parkour em volta de uma pilha de livros gigantes
+-- Constrói o mapa por código: uma ilha tropical grande flutuando num mar azul, de dia.
+--   Ilha principal: chegada com a Lâmpada das Ideias (sul), poucas mesas bem espaçadas dos dois
+--     lados de um caminho central e, no fundo (norte), Vitrine da Hora, Máquina de Cadeiras e Estilo
+--   Arena Ranqueada: colada ao lado oeste, com portão de entrada (sem ponte)
+--   Torre do Cérebro: cantinho do parkour colado ao lado leste
 -- Para trocar por modelos feitos no Studio, mantenha a pasta Workspace.Tables com os atributos.
 
 local Workspace = game:GetService("Workspace")
@@ -20,10 +19,10 @@ local World = {}
 local Y = 60 -- altura do gramado das ilhas
 
 World.AREAS = {
-	hub = Vector3.new(0, Y + 3, 22),
-	tables = Vector3.new(100, Y + 3, 0),
+	hub = Vector3.new(0, Y + 3, 70),
+	tables = Vector3.new(0, Y + 3, 24),
 	ranked = Vector3.new(-112, Y + 3, 0),
-	parkour = Vector3.new(0, Y + 3, 132),
+	parkour = Vector3.new(90, Y + 3, -44),
 }
 
 local P = {
@@ -171,10 +170,11 @@ end
 -- Natureza
 ---------------------------------------------------------------------------
 -- Ilha: gramado, faixa de areia e penhasco em camadas embaixo
-local function island(parent, name, center, radius)
+local function island(parent, name, center, radius, drop)
 	local model = Instance.new("Model")
 	model.Name = name
-	disc(model, "Grass", Vector3.new(center.X, Y - 1.5, center.Z), radius * 2, 3, P.grass, Enum.Material.Grass)
+	-- drop: áreas coladas ficam um tiquinho mais baixas para o gramado não "piscar" onde se sobrepõe
+	disc(model, "Grass", Vector3.new(center.X, Y - 1.5 - (drop or 0), center.Z), radius * 2, 3, P.grass, Enum.Material.Grass)
 	disc(model, "Sand", Vector3.new(center.X, Y - 2.2, center.Z), radius * 2 + 6, 3, P.sand, Enum.Material.Sand)
 	disc(model, "GrassEdge", Vector3.new(center.X, Y - 3.4, center.Z), radius * 2 + 7, 1.2, P.grassDark, Enum.Material.Grass)
 	local r, y = radius + 3, Y - 4
@@ -283,25 +283,6 @@ local function bunting(parent, from, to)
 		local pos = from:Lerp(to, t) - Vector3.new(0, sag, 0)
 		deco(part({ ClassName = "WedgePart", Name = "Flag", Size = Vector3.new(0.1, 1.2, 1), CFrame = CFrame.lookAt(pos, pos + (to - from)) * CFrame.Angles(0, math.rad(90), math.rad(180)),
 			Color = FLOWER_COLORS[i % #FLOWER_COLORS + 1], Parent = parent }))
-	end
-end
-
--- Ponte de madeira com corrimão de corda
-local function bridge(parent, from, to, width)
-	local mid = (from + to) / 2
-	local length = (to - from).Magnitude
-	local cf = CFrame.lookAt(Vector3.new(mid.X, Y - 0.6, mid.Z), Vector3.new(to.X, Y - 0.6, to.Z))
-	local n = math.floor(length / 1.5)
-	for i = 0, n - 1 do
-		part({ Name = "Plank", Size = Vector3.new(width, 0.6, 1.4), CFrame = cf * CFrame.new(0, 0, -length / 2 + 0.75 + i * 1.5),
-			Color = (i % 3 == 0) and P.woodLight or P.wood, Material = Enum.Material.WoodPlanks, Parent = parent })
-	end
-	part({ Name = "BridgeBeam", Size = Vector3.new(width - 1, 0.8, length), CFrame = cf * CFrame.new(0, -0.7, 0), Color = P.woodDark, Material = Enum.Material.Wood, Parent = parent })
-	for _, side in ipairs({ -1, 1 }) do
-		part({ Name = "Rope", Size = Vector3.new(0.3, 0.3, length), CFrame = cf * CFrame.new(side * (width / 2 - 0.3), 3, 0), Color = Color3.fromRGB(220, 190, 140), Material = Enum.Material.Fabric, Parent = parent })
-		for k = -length / 2 + 2, length / 2 - 2, 6 do
-			part({ Name = "BridgePost", Size = Vector3.new(0.6, 3.6, 0.6), CFrame = cf * CFrame.new(side * (width / 2 - 0.3), 1.5, k), Color = P.woodDark, Material = Enum.Material.Wood, Parent = parent })
-		end
 	end
 end
 
@@ -491,9 +472,8 @@ end
 ---------------------------------------------------------------------------
 local showcase = { slots = {}, hour = nil, timerLabel = nil }
 
-local function buildShowcase(hub)
+local function buildShowcase(hub, cz)
 	-- Vitrine da Hora: plataforma comprida com 4 pedestais; as cadeiras trocam a cada hora
-	local cz = -34
 	part({ Name = "ShowcaseDeck", Size = Vector3.new(50, 1.4, 13), CFrame = CFrame.new(0, Y + 0.7, cz), Color = P.stone, Material = Enum.Material.Marble, Parent = hub })
 	part({ Name = "ShowcaseTrim", Size = Vector3.new(51, 0.6, 14), CFrame = CFrame.new(0, Y + 0.3, cz), Color = P.gold, Material = Enum.Material.Foil, Parent = hub })
 	for i = 1, 4 do
@@ -583,10 +563,9 @@ function World.tickShowcase(now)
 	end
 end
 
-local function buildHub(map)
-	local hub = island(map, "HubIsland", Vector3.new(0, 0, 0), 52)
-	disc(hub, "Plaza", Vector3.new(0, Y + 0.1, 0), 40, 0.25, P.path, Enum.Material.Pavement)
-	disc(hub, "PlazaRim", Vector3.new(0, Y + 0.06, 0), 42, 0.2, P.cliff, Enum.Material.Brick)
+local function buildHub(map, tables)
+	-- Ilha principal grande: chegada (sul), mesas no meio, lojas no norte
+	local hub = island(map, "MainIsland", Vector3.new(0, 0, 0), 100)
 
 	local spawn = Workspace:FindFirstChildOfClass("SpawnLocation") or Instance.new("SpawnLocation")
 	spawn.Anchored = true
@@ -601,27 +580,87 @@ local function buildHub(map)
 	end
 	spawn.Parent = Workspace
 
-	-- Lâmpada das Ideias (estátua do centro), dentro de uma fonte
-	disc(hub, "FountainRim", Vector3.new(0, Y + 1, 0), 16, 2, P.stone, Enum.Material.Marble)
-	disc(hub, "FountainWater", Vector3.new(0, Y + 1.6, 0), 14, 1.4, Color3.fromRGB(80, 190, 240), Enum.Material.Glass).Transparency = 0.2
-	disc(hub, "BulbBase", Vector3.new(0, Y + 4, 0), 4, 5, Color3.fromRGB(170, 175, 185), Enum.Material.Metal)
+	-- caminho central largo (do sul ao norte) e caminhos laterais para a Arena e o Parkour
+	pathLine(hub, Vector3.new(0, 0, 96), Vector3.new(0, 0, -60), 14)
+	pathLine(hub, Vector3.new(-7, 0, 0), Vector3.new(-104, 0, 0), 12)
+	pathLine(hub, Vector3.new(7, 0, -44), Vector3.new(96, 0, -44), 10)
+
+	-- Praça de chegada com a Lâmpada das Ideias
+	local fz = 82
+	disc(hub, "Plaza", Vector3.new(0, Y + 0.1, fz), 34, 0.25, P.path, Enum.Material.Pavement)
+	disc(hub, "PlazaRim", Vector3.new(0, Y + 0.06, fz), 36, 0.2, P.cliff, Enum.Material.Brick)
+	disc(hub, "FountainRim", Vector3.new(0, Y + 1, fz), 14, 2, P.stone, Enum.Material.Marble)
+	disc(hub, "FountainWater", Vector3.new(0, Y + 1.6, fz), 12, 1.4, Color3.fromRGB(80, 190, 240), Enum.Material.Glass).Transparency = 0.2
+	disc(hub, "BulbBase", Vector3.new(0, Y + 4, fz), 4, 5, Color3.fromRGB(170, 175, 185), Enum.Material.Metal)
 	for k = 0, 2 do
-		disc(hub, "BulbThread", Vector3.new(0, Y + 5.2 + k * 0.9, 0), 4.6, 0.4, Color3.fromRGB(200, 205, 215), Enum.Material.Metal)
+		disc(hub, "BulbThread", Vector3.new(0, Y + 5.2 + k * 0.9, fz), 4.6, 0.4, Color3.fromRGB(200, 205, 215), Enum.Material.Metal)
 	end
-	local bulb = ball(hub, "Bulb", Vector3.new(0, Y + 11, 0), 9, Color3.fromRGB(255, 245, 190), Enum.Material.Glass)
+	local bulb = ball(hub, "Bulb", Vector3.new(0, Y + 11, fz), 9, Color3.fromRGB(255, 245, 190), Enum.Material.Glass)
 	bulb.Transparency = 0.25
-	local filament = deco(ball(hub, "Filament", Vector3.new(0, Y + 11, 0), 3, P.yellow, Enum.Material.Neon))
+	local filament = deco(ball(hub, "Filament", Vector3.new(0, Y + 11, fz), 3, P.yellow, Enum.Material.Neon))
 	light(filament, P.yellow, 30, 1.5)
 	sparkles(filament, P.yellow, 8, 0.8)
 	TweenService:Create(filament, TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Size = Vector3.new(3.8, 3.8, 3.8) }):Play()
 
-	-- letreiro de boas-vindas
-	sign(hub, CFrame.new(0, Y + 14, 44) * CFrame.Angles(0, math.rad(180), 0), Vector3.new(30, 7, 1),
+	-- arco de boas-vindas sobre o caminho
+	for _, x in ipairs({ -9, 9 }) do
+		part({ Name = "ArchPost", Size = Vector3.new(1.6, 14, 1.6), CFrame = CFrame.new(x, Y + 7, 58), Color = P.woodDark, Material = Enum.Material.Wood, Parent = hub })
+	end
+	sign(hub, CFrame.new(0, Y + 15, 58), Vector3.new(24, 5, 1),
 		'<font color="#FF5A5A">NIN</font><font color="#FFB830">GUÉM</font> <font color="#4FD06A">DIS</font><font color="#4FA8FF">SE!</font>', P.woodLight)
 
+	-- Baú grátis e Pergunta do Dia, um de cada lado da praça
+	local chest = part({ Name = "FreeChest", Size = Vector3.new(5, 3.4, 3.6), CFrame = CFrame.new(-26, Y + 1.7, 80), Color = P.wood, Material = Enum.Material.WoodPlanks, Parent = hub })
+	part({ Name = "ChestLid", Size = Vector3.new(5.2, 1.4, 3.8), CFrame = CFrame.new(-26, Y + 4, 80), Color = P.woodDark, Material = Enum.Material.Wood, Parent = hub })
+	part({ Name = "ChestBand", Size = Vector3.new(5.3, 4.9, 0.5), CFrame = CFrame.new(-26, Y + 2.5, 80), Color = P.gold, Material = Enum.Material.Foil, Parent = hub })
+	sparkles(chest, P.yellow, 5)
+	addPrompt(chest, "chest", "🎁")
+	sign(hub, CFrame.new(-26, Y + 8, 84), Vector3.new(9, 2.2, 0.4), "🎁 BAÚ GRÁTIS", P.orange)
+
+	disc(hub, "WellRim", Vector3.new(26, Y + 1.5, 80), 7, 3, P.stone, Enum.Material.Cobblestone)
+	disc(hub, "WellWater", Vector3.new(26, Y + 2.6, 80), 5.6, 0.4, Color3.fromRGB(110, 90, 240), Enum.Material.Neon)
+	for _, x in ipairs({ -3, 3 }) do
+		part({ Name = "WellPost", Size = Vector3.new(0.6, 6, 0.6), CFrame = CFrame.new(26 + x, Y + 4, 80), Color = P.woodDark, Material = Enum.Material.Wood, Parent = hub })
+	end
+	part({ Name = "WellRoof", Size = Vector3.new(8, 0.6, 5), CFrame = CFrame.new(26, Y + 7.2, 80), Color = P.red, Parent = hub })
+	local well = hub:FindFirstChild("WellRim")
+	sparkles(well, P.purple, 6)
+	addPrompt(well, "daily", "❓")
+	sign(hub, CFrame.new(26, Y + 10, 80), Vector3.new(11, 2.2, 0.4), "❓ PERGUNTA DO DIA", P.purple)
+
+	-- MESAS: poucas, bem espaçadas, dos dois lados do caminho
+	-- coluna de dentro: duelos 1v1; coluna de fora: treino, duplas, mesa de 4 e batalha
+	local layout = {
+		{ "duel", -24, 36 }, { "duel", -24, 10 }, { "duel", -24, -16 },
+		{ "duel", 24, 36 }, { "duel", 24, 10 }, { "duel", 24, -16 },
+		{ "practice", -56, 36 }, { "duo", -56, 14 }, { "table4", -56, -22 },
+		{ "practice", 56, 36 }, { "duo", 56, 14 }, { "battle", 58, -26 },
+	}
+	for _, entry in ipairs(layout) do
+		local modeId, x, z = entry[1], entry[2], entry[3]
+		local pos = Vector3.new(x, 0, z)
+		local mode = Config.MODES[modeId]
+		local color = modeId == "practice" and P.green or (modeId == "battle" and P.red or (mode.teamSize > 1 and P.blue or (modeId == "duel" and P.yellow or P.orange)))
+		patio(hub, pos, modeId == "battle" and 12 or 9, color)
+		if modeId == "practice" then
+			roundTable(tables, modeId, pos, Y + 0.25, 1, P.woodLight)
+		elseif modeId == "battle" or modeId == "table4" then
+			roundTable(tables, modeId, pos, Y + 0.25, mode.teams, P.wood)
+		else
+			teamTable(tables, modeId, pos, Y + 0.25, mode.teamSize, P.wood)
+		end
+	end
+	-- lanternas ao longo do caminho
+	for z = 50, -40, -22 do
+		lantern(hub, Vector3.new(-9, 0, z))
+		lantern(hub, Vector3.new(9, 0, z))
+	end
+
+	-- LOJAS no fundo (norte)
+	buildShowcase(hub, -72)
+
 	-- Máquina de Cadeiras (máquina de cápsulas)
-	local gx, gz = -30, -10
-	local gcf = CFrame.new(gx, Y, gz) * CFrame.Angles(0, math.rad(-60), 0)
+	local gcf = CFrame.new(-44, Y, -62) * CFrame.Angles(0, math.rad(35), 0)
 	part({ Name = "GachaBase", Size = Vector3.new(9, 6, 9), CFrame = gcf * CFrame.new(0, 3, 0), Color = P.red, Parent = hub })
 	part({ Name = "GachaStripe", Size = Vector3.new(9.2, 1, 9.2), CFrame = gcf * CFrame.new(0, 4.5, 0), Color = P.white, Parent = hub })
 	local dome = ball(hub, "GachaDome", (gcf * CFrame.new(0, 10.5, 0)).Position, 10, Color3.fromRGB(220, 240, 255), Enum.Material.Glass)
@@ -632,210 +671,124 @@ local function buildHub(map)
 			({ P.pink, P.teal, P.yellow, P.green, P.purple, P.orange })[i % 6 + 1]))
 	end
 	ball(hub, "GachaCap", (gcf * CFrame.new(0, 15.8, 0)).Position, 2.4, P.yellow, Enum.Material.Foil)
-	local knob = part({ Name = "GachaKnob", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.8, 2.6, 2.6), CFrame = gcf * CFrame.new(0, 3.2, -4.8) * CFrame.Angles(0, math.rad(90), 0),
+	local knob = part({ Name = "GachaKnob", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.8, 2.6, 2.6), CFrame = gcf * CFrame.new(0, 3.2, 4.8) * CFrame.Angles(0, math.rad(90), 0),
 		Color = P.yellow, Material = Enum.Material.Foil, Parent = hub })
-	part({ Name = "GachaChute", Size = Vector3.new(3, 2, 0.6), CFrame = gcf * CFrame.new(0, 1.2, -4.6), Color = Color3.fromRGB(40, 40, 50), Parent = hub })
+	part({ Name = "GachaChute", Size = Vector3.new(3, 2, 0.6), CFrame = gcf * CFrame.new(0, 1.2, 4.6), Color = Color3.fromRGB(40, 40, 50), Parent = hub })
 	addPrompt(knob, "gacha", "🎰", 14)
 	sparkles(dome, P.yellow, 4)
-	sign(hub, gcf * CFrame.new(0, 21, 0) * CFrame.Angles(0, math.rad(180), 0), Vector3.new(16, 3.6, 0.6), "🎰 MÁQUINA DE CADEIRAS", P.red)
-	-- duas cadeiras raras de exemplo ao lado da máquina
-	ChairBuilder.build(Chairs.BY_ID.chair_shadow, gcf * CFrame.new(-8, 4.2, 0) * CFrame.Angles(0, math.rad(180), 0), 1.2, hub, { cushion = true })
-	ChairBuilder.build(Chairs.BY_ID.chair_fireice, gcf * CFrame.new(8, 4.2, 0) * CFrame.Angles(0, math.rad(180), 0), 1.2, hub, { cushion = true })
-	for _, x in ipairs({ -8, 8 }) do
-		part({ Name = "MiniPedestal", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.4, 6, 6), CFrame = gcf * CFrame.new(x, 0.7, 0) * CFrame.Angles(0, 0, math.rad(90)),
+	sign(hub, gcf * CFrame.new(0, 21, 0), Vector3.new(16, 3.6, 0.6), "🎰 MÁQUINA DE CADEIRAS", P.red)
+	for _, info in ipairs({ { -8, "chair_shadow" }, { 8, "chair_fireice" } }) do
+		part({ Name = "MiniPedestal", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.4, 6, 6), CFrame = gcf * CFrame.new(info[1], 0.7, 0) * CFrame.Angles(0, 0, math.rad(90)),
 			Color = P.white, Material = Enum.Material.Marble, Parent = hub })
+		ChairBuilder.build(Chairs.BY_ID[info[2]], gcf * CFrame.new(info[1], 4.2, 0) * CFrame.Angles(0, math.rad(180), 0), 1.2, hub, { cushion = true })
 	end
 
-	-- Vitrine da Hora
-	buildShowcase(hub)
-
 	-- Barraca de Estilo (toldo listrado)
-	local sx, sz = 30, -10
-	local scf = CFrame.new(sx, Y, sz) * CFrame.Angles(0, math.rad(60), 0)
-	part({ Name = "StyleCounter", Size = Vector3.new(12, 4, 4), CFrame = scf * CFrame.new(0, 2, 0), Color = P.woodLight, Material = Enum.Material.WoodPlanks, Parent = hub })
+	local scf = CFrame.new(44, Y, -62) * CFrame.Angles(0, math.rad(-35), 0)
+	local counter = part({ Name = "StyleCounter", Size = Vector3.new(12, 4, 4), CFrame = scf * CFrame.new(0, 2, 0), Color = P.woodLight, Material = Enum.Material.WoodPlanks, Parent = hub })
 	for i = 0, 5 do
-		part({ Name = "Awning", Size = Vector3.new(2.1, 0.4, 6.5), CFrame = scf * CFrame.new(-5.25 + i * 2.1, 9, 0.5) * CFrame.Angles(math.rad(-12), 0, 0),
+		part({ Name = "Awning", Size = Vector3.new(2.1, 0.4, 6.5), CFrame = scf * CFrame.new(-5.25 + i * 2.1, 9, -0.5) * CFrame.Angles(math.rad(12), 0, 0),
 			Color = (i % 2 == 0) and P.pink or P.white, Material = Enum.Material.Fabric, Parent = hub })
 	end
 	for _, x in ipairs({ -5.6, 5.6 }) do
-		part({ Name = "StylePole", Size = Vector3.new(0.6, 9, 0.6), CFrame = scf * CFrame.new(x, 4.5, -2.5), Color = P.woodDark, Material = Enum.Material.Wood, Parent = hub })
+		part({ Name = "StylePole", Size = Vector3.new(0.6, 9, 0.6), CFrame = scf * CFrame.new(x, 4.5, 2.5), Color = P.woodDark, Material = Enum.Material.Wood, Parent = hub })
 	end
-	local counter = hub:FindFirstChild("StyleCounter")
 	addPrompt(counter, "shop", "🛍️")
-	sign(hub, scf * CFrame.new(0, 12, 0) * CFrame.Angles(0, math.rad(180), 0), Vector3.new(12, 2.8, 0.5), "🛍️ ESTILO / STYLE", P.pink)
-	deco(ball(hub, "Hat", (scf * CFrame.new(-3, 4.8, 0)).Position, 1.4, P.purple))
-	deco(ball(hub, "Hat", (scf * CFrame.new(3, 4.8, 0)).Position, 1.4, P.teal))
+	sign(hub, scf * CFrame.new(0, 12, 0), Vector3.new(12, 2.8, 0.5), "🛍️ ESTILO / STYLE", P.pink)
 
-	-- Baú grátis
-	local chest = part({ Name = "FreeChest", Size = Vector3.new(5, 3.4, 3.6), CFrame = CFrame.new(-34, Y + 1.7, 16), Color = P.wood, Material = Enum.Material.WoodPlanks, Parent = hub })
-	part({ Name = "ChestLid", Size = Vector3.new(5.2, 1.4, 3.8), CFrame = CFrame.new(-34, Y + 4, 16), Color = P.woodDark, Material = Enum.Material.Wood, Parent = hub })
-	part({ Name = "ChestBand", Size = Vector3.new(5.3, 4.9, 0.5), CFrame = CFrame.new(-34, Y + 2.5, 16), Color = P.gold, Material = Enum.Material.Foil, Parent = hub })
-	sparkles(chest, P.yellow, 5)
-	addPrompt(chest, "chest", "🎁")
-	sign(hub, CFrame.new(-34, Y + 8, 19) * CFrame.Angles(0, math.rad(180), 0), Vector3.new(9, 2.2, 0.4), "🎁 BAÚ GRÁTIS", P.orange)
-
-	-- Pergunta diária (poço dos desejos)
-	disc(hub, "WellRim", Vector3.new(34, Y + 1.5, 16), 7, 3, P.stone, Enum.Material.Cobblestone)
-	disc(hub, "WellWater", Vector3.new(34, Y + 2.6, 16), 5.6, 0.4, Color3.fromRGB(110, 90, 240), Enum.Material.Neon)
-	for _, x in ipairs({ -3, 3 }) do
-		part({ Name = "WellPost", Size = Vector3.new(0.6, 6, 0.6), CFrame = CFrame.new(34 + x, Y + 4, 16), Color = P.woodDark, Material = Enum.Material.Wood, Parent = hub })
-	end
-	part({ Name = "WellRoof", Size = Vector3.new(8, 0.6, 5), CFrame = CFrame.new(34, Y + 7.2, 16), Color = P.red, Parent = hub })
-	local well = hub:FindFirstChild("WellRim")
-	sparkles(well, P.purple, 6)
-	addPrompt(well, "daily", "❓")
-	sign(hub, CFrame.new(34, Y + 10, 16) * CFrame.Angles(0, math.rad(180), 0), Vector3.new(11, 2.2, 0.4), "❓ PERGUNTA DO DIA", P.purple)
-
-	-- placar do top global (também aparece na Arena)
-	local board = part({ Name = "HubBoard", Size = Vector3.new(16, 18, 1), CFrame = CFrame.new(-44, Y + 11, -22) * CFrame.Angles(0, math.rad(55), 0), Color = Color3.fromRGB(40, 60, 120), Parent = hub })
+	-- placar do top global
+	local board = part({ Name = "HubBoard", Size = Vector3.new(16, 18, 1), CFrame = CFrame.new(-74, Y + 11, -44) * CFrame.Angles(0, math.rad(-125), 0), Color = Color3.fromRGB(40, 60, 120), Parent = hub })
 	part({ Name = "HubBoardFrame", Size = Vector3.new(17, 19, 0.8), CFrame = board.CFrame * CFrame.new(0, 0, 0.2), Color = P.woodDark, Material = Enum.Material.Wood, Parent = hub })
-	for _, x in ipairs({ -7.5, 7.5 }) do
-		part({ Name = "HubBoardPost", Size = Vector3.new(1, 4, 1), CFrame = board.CFrame * CFrame.new(x, -10.5, 0.2), Color = P.woodDark, Material = Enum.Material.Wood, Parent = hub })
-	end
-	local hubBoardText = surfaceText(board, Enum.NormalId.Back, "🏆", Color3.new(1, 1, 1), 25)
+	local hubBoardText = surfaceText(board, Enum.NormalId.Front, "🏆", Color3.new(1, 1, 1), 25)
 	hubBoardText.TextYAlignment = Enum.TextYAlignment.Top
 	hubBoardText.Font = Enum.Font.FredokaOne
+	local hubBoardBack = surfaceText(board, Enum.NormalId.Back, "🏆", Color3.new(1, 1, 1), 25)
+	hubBoardBack.TextYAlignment = Enum.TextYAlignment.Top
+	hubBoardBack.Font = Enum.Font.FredokaOne
 
-	-- placas das pontes
-	sign(hub, CFrame.new(48, Y + 6, -9) * CFrame.Angles(0, math.rad(-90), 0), Vector3.new(14, 3, 0.5), "🎲 MESAS →", P.green)
-	sign(hub, CFrame.new(-48, Y + 6, -10) * CFrame.Angles(0, math.rad(90), 0), Vector3.new(16, 3, 0.5), "⚔️ RANQUEADA", P.red)
-	sign(hub, CFrame.new(-9, Y + 6, 48) * CFrame.Angles(0, math.rad(180), 0), Vector3.new(14, 3, 0.5), "🧗 PARKOUR", P.blue)
+	-- placas das áreas do lado
+	sign(hub, CFrame.new(-80, Y + 7, 11) * CFrame.Angles(0, math.rad(90), 0), Vector3.new(16, 3, 0.5), "⚔️ RANQUEADA ←", P.red)
+	sign(hub, CFrame.new(70, Y + 7, -52), Vector3.new(14, 3, 0.5), "🧗 PARKOUR →", P.blue)
 
-	pathLine(hub, Vector3.new(20, 0, 0), Vector3.new(52, 0, 0), 9)
-	pathLine(hub, Vector3.new(-20, 0, 0), Vector3.new(-52, 0, 0), 9)
-	pathLine(hub, Vector3.new(0, 0, 20), Vector3.new(0, 0, 52), 9)
-
-	for _, pos in ipairs({ { -42, -36 }, { 42, -38 }, { -44, 32 }, { 44, 34 }, { -20, 44 }, { 20, 44 }, { 50, 14 }, { -50, 18 } }) do
-		palm(hub, Vector3.new(pos[1], 0, pos[2]), 13 + (pos[1] % 4), math.atan2(pos[1], pos[2]))
+	-- natureza nas bordas
+	for k = 0, 15 do
+		local a = k / 16 * math.pi * 2
+		local pos = Vector3.new(math.cos(a) * 90, 0, math.sin(a) * 90)
+		local nearRanked = math.cos(a) < -0.85
+		local nearParkour = math.cos(a) > 0.7 and math.sin(a) < 0
+		local nearPath = math.abs(math.cos(a)) < 0.15
+		if not nearRanked and not nearParkour and not nearPath then
+			if k % 2 == 0 then
+				palm(hub, pos, 13 + (k % 4), a)
+			else
+				bush(hub, pos, 1.2)
+				flowers(hub, pos + Vector3.new(-math.cos(a) * 5, 0, -math.sin(a) * 5), 7, 2.5)
+			end
+		end
 	end
-	for _, pos in ipairs({ { -16, 28 }, { 16, 28 }, { -26, -26 }, { 26, -26 }, { 40, -2 }, { -40, 0 } }) do
+	for _, pos in ipairs({ { -40, 60 }, { 40, 60 }, { -40, -40 }, { 40, -40 } }) do
 		bush(hub, Vector3.new(pos[1], 0, pos[2]), 1)
 		flowers(hub, Vector3.new(pos[1] + 3, 0, pos[2] + 2), 6, 2.5)
 	end
-	for _, pos in ipairs({ { -12, 20 }, { 12, 20 }, { -22, 8 }, { 22, 8 } }) do
-		lantern(hub, Vector3.new(pos[1], 0, pos[2]))
-	end
-	bunting(hub, Vector3.new(-12, Y + 8.2, 20), Vector3.new(12, Y + 8.2, 20))
-	bunting(hub, Vector3.new(-22, Y + 8.2, 8), Vector3.new(-12, Y + 8.2, 20))
-	bunting(hub, Vector3.new(22, Y + 8.2, 8), Vector3.new(12, Y + 8.2, 20))
-	return hubBoardText
+	bunting(hub, Vector3.new(-9, Y + 13, 58), Vector3.new(-26, Y + 7, 74))
+	bunting(hub, Vector3.new(9, Y + 13, 58), Vector3.new(26, Y + 7, 74))
+	return { hubBoardText, hubBoardBack }
 end
 
 ---------------------------------------------------------------------------
--- Ilha das Mesas
----------------------------------------------------------------------------
-local function buildTablesIsland(map, tables)
-	local c = Vector3.new(160, 0, 0)
-	local isl = island(map, "TablesIsland", c, 72)
-	bridge(map, Vector3.new(52, 0, 0), Vector3.new(91, 0, 0), 12)
-	pathLine(isl, Vector3.new(91, 0, 0), Vector3.new(c.X - 14, 0, 0), 8)
-
-	-- Coreto (palco coberto) com a mesa de 8
-	disc(isl, "Gazebo", Vector3.new(c.X, Y + 0.9, c.Z), 28, 1.8, P.woodLight, Enum.Material.WoodPlanks)
-	disc(isl, "GazeboStep", Vector3.new(c.X, Y + 0.4, c.Z), 31, 0.8, P.stone, Enum.Material.Marble)
-	roundTable(tables, "table8", c, Y + 1.8, 8, P.wood)
-	for k = 0, 7 do
-		local a = k / 8 * math.pi * 2
-		part({ Name = "GazeboColumn", Size = Vector3.new(1.2, 14, 1.2), CFrame = CFrame.new(c.X + math.cos(a) * 13, Y + 8.8, c.Z + math.sin(a) * 13), Color = P.white, Material = Enum.Material.Marble, Parent = isl })
-	end
-	disc(isl, "GazeboRoof", Vector3.new(c.X, Y + 16.2, c.Z), 30, 1.2, P.red, Enum.Material.SmoothPlastic)
-	for k = 1, 4 do
-		disc(isl, "GazeboRoofTier", Vector3.new(c.X, Y + 16.2 + k * 1.1, c.Z), 30 - k * 6.5, 1.1, (k % 2 == 0) and P.red or P.white, Enum.Material.SmoothPlastic)
-	end
-	ball(isl, "GazeboTop", Vector3.new(c.X, Y + 22.5, c.Z), 2, P.gold, Enum.Material.Foil)
-
-	-- anel interno: mesas de 3 a 7 e duplas
-	local inner = { "table3", "table4", "table5", "table6", "table7", "table4", "duo", "duo" }
-	for i, modeId in ipairs(inner) do
-		local a = (i - 1) / #inner * math.pi * 2 + math.rad(22.5)
-		local pos = Vector3.new(c.X + math.cos(a) * 33, 0, c.Z + math.sin(a) * 33)
-		local mode = Config.MODES[modeId]
-		patio(isl, pos, 11, mode.teamSize > 1 and P.blue or P.orange)
-		if mode.teamSize > 1 then
-			teamTable(tables, modeId, pos, Y + 0.25, mode.teamSize, P.wood)
-		else
-			roundTable(tables, modeId, pos, Y + 0.25, mode.teams, P.wood)
-		end
-	end
-	-- anel externo: duelos, times, batalha e treino (o lado oeste fica livre para a ponte)
-	local outer = { "duel", "duel", "practice", "duel", "trio", "duel", "skip", "duel", "squad", "duel", "battle", "practice" }
-	for i, modeId in ipairs(outer) do
-		if modeId ~= "skip" then
-			local a = (i - 1) / #outer * math.pi * 2 + math.rad(15)
-			local pos = Vector3.new(c.X + math.cos(a) * 58, 0, c.Z + math.sin(a) * 58)
-			local mode = Config.MODES[modeId]
-			local color = modeId == "practice" and P.green or (modeId == "battle" and P.red or (mode.teamSize > 1 and P.purple or P.yellow))
-			patio(isl, pos, modeId == "battle" and 13 or 10, color)
-			if modeId == "practice" then
-				roundTable(tables, modeId, pos, Y + 0.25, 1, P.woodLight)
-			elseif modeId == "battle" then
-				roundTable(tables, modeId, pos, Y + 0.25, 8, P.wood)
-			else
-				teamTable(tables, modeId, pos, Y + 0.25, mode.teamSize, P.wood)
-			end
-		end
-	end
-	for k = 0, 7 do
-		local a = k / 8 * math.pi * 2 + math.rad(11)
-		lantern(isl, Vector3.new(c.X + math.cos(a) * 46, 0, c.Z + math.sin(a) * 46))
-		if k % 2 == 0 then
-			palm(isl, Vector3.new(c.X + math.cos(a + 0.2) * 68, 0, c.Z + math.sin(a + 0.2) * 68), 14, a)
-		else
-			bush(isl, Vector3.new(c.X + math.cos(a + 0.2) * 66, 0, c.Z + math.sin(a + 0.2) * 66), 1.2)
-			flowers(isl, Vector3.new(c.X + math.cos(a) * 21, 0, c.Z + math.sin(a) * 21), 7, 2.5)
-		end
-	end
-end
-
----------------------------------------------------------------------------
--- Arena Ranqueada
+-- Arena Ranqueada (área colada ao lado oeste da ilha principal)
 ---------------------------------------------------------------------------
 local function buildRankedArena(map, tables)
-	local c = Vector3.new(-170, 0, 0)
-	local isl = island(map, "RankedIsland", c, 64)
-	bridge(map, Vector3.new(-52, 0, 0), Vector3.new(-106, 0, 0), 14)
+	local c = Vector3.new(-150, 0, 0)
+	local isl = island(map, "RankedArea", c, 56, 0.05)
 
-	-- arquibancadas de arenito, com abertura para a ponte (lado leste)
+	-- arquibancadas de arenito, com a entrada aberta para a ilha principal (lado leste)
 	for i = 0, 35 do
 		local a = i / 36 * math.pi * 2
-		if math.cos(a) < 0.93 then
+		if math.cos(a) < 0.85 then
 			for step = 0, 3 do
-				local r = 47 + step * 3.5
+				local r = 40 + step * 3.5
 				local h = 2.5 + step * 2.5
-				part({ Name = "Stand", Size = Vector3.new(3.5, h, 8.6), CFrame = CFrame.new(c.X + math.cos(a) * r, Y + h / 2, c.Z + math.sin(a) * r) * CFrame.Angles(0, -a, 0),
+				part({ Name = "Stand", Size = Vector3.new(3.5, h, 7.6), CFrame = CFrame.new(c.X + math.cos(a) * r, Y + h / 2, c.Z + math.sin(a) * r) * CFrame.Angles(0, -a, 0),
 					Color = (step % 2 == 0) and P.cliff or P.sand, Material = Enum.Material.Sandstone, Parent = isl })
 			end
 			if i % 3 == 0 then
-				local pole = part({ Name = "FlagPole", Size = Vector3.new(0.5, 16, 0.5), CFrame = CFrame.new(c.X + math.cos(a) * 60, Y + 18, c.Z + math.sin(a) * 60), Color = P.woodDark, Parent = isl })
+				local pole = part({ Name = "FlagPole", Size = Vector3.new(0.5, 16, 0.5), CFrame = CFrame.new(c.X + math.cos(a) * 52, Y + 18, c.Z + math.sin(a) * 52), Color = P.woodDark, Parent = isl })
 				part({ Name = "Flag", Size = Vector3.new(0.2, 4, 6), CFrame = pole.CFrame * CFrame.new(0, 5.5, 0) * CFrame.Angles(0, -a + math.rad(90), 0) * CFrame.new(0, 0, 3),
 					Color = (i % 2 == 0) and P.red or P.gold, Material = Enum.Material.Fabric, Parent = isl })
 			end
 		end
 	end
-	disc(isl, "ArenaFloor", Vector3.new(c.X, Y + 0.12, c.Z), 84, 0.25, P.sand, Enum.Material.Sand)
-	disc(isl, "ArenaRing", Vector3.new(c.X, Y + 0.16, c.Z), 70, 0.25, P.red, Enum.Material.SmoothPlastic)
-	disc(isl, "ArenaInner", Vector3.new(c.X, Y + 0.2, c.Z), 67, 0.25, P.sand, Enum.Material.Sand)
-	disc(isl, "ArenaCenter", Vector3.new(c.X, Y + 0.24, c.Z), 16, 0.25, P.gold, Enum.Material.Foil)
+	disc(isl, "ArenaFloor", Vector3.new(c.X, Y + 0.12, c.Z), 74, 0.25, P.sand, Enum.Material.Sand)
+	disc(isl, "ArenaRing", Vector3.new(c.X, Y + 0.16, c.Z), 62, 0.25, P.red, Enum.Material.SmoothPlastic)
+	disc(isl, "ArenaInner", Vector3.new(c.X, Y + 0.2, c.Z), 59, 0.25, P.sand, Enum.Material.Sand)
+	disc(isl, "ArenaCenter", Vector3.new(c.X, Y + 0.24, c.Z), 14, 0.25, P.gold, Enum.Material.Foil)
+
+	-- portão de entrada
+	for _, z in ipairs({ -10, 10 }) do
+		part({ Name = "GatePillar", Size = Vector3.new(3, 18, 3), CFrame = CFrame.new(-100, Y + 9, z), Color = P.cliff, Material = Enum.Material.Sandstone, Parent = isl })
+		part({ Name = "GateTop", Size = Vector3.new(3.6, 1.4, 3.6), CFrame = CFrame.new(-100, Y + 18.6, z), Color = P.gold, Material = Enum.Material.Foil, Parent = isl })
+	end
+	sign(isl, CFrame.new(-100, Y + 16, 0) * CFrame.Angles(0, math.rad(90), 0), Vector3.new(20, 4, 1), "⚔️ ARENA RANQUEADA", P.red)
 
 	-- mesas ranqueadas (a fila coloca você nelas)
-	for _, dz in ipairs({ -15, 15 }) do
-		local pos = Vector3.new(c.X, 0, c.Z + dz)
-		roundTable(tables, "ranked4", pos, Y + 0.25, 4, Color3.fromRGB(245, 240, 235), Enum.Material.Marble, { Ranked = true })
+	for _, dz in ipairs({ -13, 13 }) do
+		roundTable(tables, "ranked4", Vector3.new(c.X, 0, c.Z + dz), Y + 0.25, 4, Color3.fromRGB(245, 240, 235), Enum.Material.Marble, { Ranked = true })
 	end
 	for k = 0, 3 do
 		local a = math.rad(45 + k * 90)
-		teamTable(tables, "ranked1", Vector3.new(c.X + math.cos(a) * 30, 0, c.Z + math.sin(a) * 30), Y + 0.25, 1, Color3.fromRGB(150, 40, 50), { Ranked = true })
+		teamTable(tables, "ranked1", Vector3.new(c.X + math.cos(a) * 25, 0, c.Z + math.sin(a) * 25), Y + 0.25, 1, Color3.fromRGB(150, 40, 50), { Ranked = true })
 	end
 
-	-- balcão da fila e placar global
-	local qcf = CFrame.new(c.X + 52, Y, c.Z - 14) * CFrame.Angles(0, math.rad(90), 0)
+	-- balcão da fila logo depois do portão
+	local qcf = CFrame.new(-110, Y, -16) * CFrame.Angles(0, math.rad(90), 0)
 	local console = part({ Name = "QueueConsole", Size = Vector3.new(10, 4, 3), CFrame = qcf * CFrame.new(0, 2, 0), Color = P.red, Parent = isl })
 	part({ Name = "QueueTop", Size = Vector3.new(10.4, 0.5, 3.4), CFrame = qcf * CFrame.new(0, 4.2, 0), Color = P.gold, Material = Enum.Material.Foil, Parent = isl })
 	addPrompt(console, "ranked", "⚔️", 14)
-	sign(isl, qcf * CFrame.new(0, 9, 0), Vector3.new(15, 3.2, 0.5), "⚔️ RANQUEADA / RANKED", P.red)
+	sign(isl, qcf * CFrame.new(0, 9, 0), Vector3.new(15, 3.2, 0.5), "⚔️ ENTRAR NA FILA", P.red)
 
-	local board = part({ Name = "GlobalBoard", Size = Vector3.new(1, 26, 22), CFrame = CFrame.new(c.X - 42, Y + 20, c.Z), Color = Color3.fromRGB(40, 60, 120), Parent = isl })
-	part({ Name = "GlobalBoardFrame", Size = Vector3.new(0.8, 27.4, 23.4), CFrame = CFrame.new(c.X - 42.5, Y + 20, c.Z), Color = P.gold, Material = Enum.Material.Foil, Parent = isl })
+	local board = part({ Name = "GlobalBoard", Size = Vector3.new(1, 24, 20), CFrame = CFrame.new(c.X - 36, Y + 19, c.Z), Color = Color3.fromRGB(40, 60, 120), Parent = isl })
+	part({ Name = "GlobalBoardFrame", Size = Vector3.new(0.8, 25.4, 21.4), CFrame = CFrame.new(c.X - 36.5, Y + 19, c.Z), Color = P.gold, Material = Enum.Material.Foil, Parent = isl })
 	local text = surfaceText(board, Enum.NormalId.Right, "🏆", Color3.new(1, 1, 1), 25)
 	text.TextYAlignment = Enum.TextYAlignment.Top
 	text.Font = Enum.Font.FredokaOne
@@ -843,12 +796,11 @@ local function buildRankedArena(map, tables)
 end
 
 ---------------------------------------------------------------------------
--- Torre do Cérebro (parkour em volta de livros gigantes)
+-- Torre do Cérebro (cantinho do parkour, colado ao lado leste)
 ---------------------------------------------------------------------------
 local function buildParkour(map)
-	local c = Vector3.new(0, 0, 170)
-	local isl = island(map, "ParkourIsland", c, 32)
-	bridge(map, Vector3.new(0, 0, 52), Vector3.new(0, 0, 139), 10)
+	local c = Vector3.new(120, 0, -34)
+	local isl = island(map, "ParkourCorner", c, 34, 0.05)
 
 	local folder = Instance.new("Folder")
 	folder.Name = "Parkour"
@@ -873,7 +825,7 @@ local function buildParkour(map)
 
 	local colors = { P.pink, P.teal, P.yellow, P.purple, P.orange, P.blue }
 	for s = 1, STAGES do
-		local a = s * math.rad(24)
+		local a = s * math.rad(24) + math.pi
 		local r = 15 + (s % 3) * 1.5
 		local pos = Vector3.new(c.X + math.cos(a) * r, Y + 2 + s * STEP_Y, c.Z + math.sin(a) * r)
 		local isCheckpoint = s % CHECKPOINT_EVERY == 0
@@ -907,12 +859,13 @@ local function buildParkour(map)
 	part({ Name = "SummitChestBand", Size = Vector3.new(4.6, 3.2, 0.4), CFrame = CFrame.new(c.X + 5, topY + 2.2, c.Z), Color = P.gold, Material = Enum.Material.Foil, Parent = folder })
 	addPrompt(summitChest, "parkourReward", "🏆")
 
-	local pad = disc(isl, "CheckpointPad", Vector3.new(c.X, Y + 0.2, c.Z - 24), 8, 0.4, P.green, Enum.Material.Grass)
+	-- começo da torre (virado para a ilha principal)
+	local pad = disc(isl, "CheckpointPad", Vector3.new(c.X - 24, Y + 0.2, c.Z - 10), 8, 0.4, P.green, Enum.Material.Grass)
 	addPrompt(pad, "parkourCheckpoint", "🧗")
-	sign(isl, CFrame.new(c.X, Y + 7, c.Z - 28) * CFrame.Angles(0, math.rad(180), 0), Vector3.new(16, 3, 0.5), "🧗 TORRE DO CÉREBRO", P.blue)
-	for k = 0, 5 do
-		local a = k / 6 * math.pi * 2 + 0.4
-		palm(isl, Vector3.new(c.X + math.cos(a) * 27, 0, c.Z + math.sin(a) * 27), 12, a)
+	sign(isl, CFrame.new(c.X - 26, Y + 7, c.Z - 20) * CFrame.Angles(0, math.rad(90), 0), Vector3.new(16, 3, 0.5), "🧗 TORRE DO CÉREBRO", P.blue)
+	for k = 0, 3 do
+		local a = k / 4 * math.pi * 2 + 0.8
+		palm(isl, Vector3.new(c.X + math.cos(a) * 29, 0, c.Z + math.sin(a) * 29), 12, a)
 	end
 	return folder
 end
@@ -928,13 +881,12 @@ function World.build()
 
 	buildLighting()
 	buildOcean(map)
-	local hubBoard = buildHub(map)
 
 	local tables = Instance.new("Folder")
 	tables.Name = "Tables"
 	tables.Parent = Workspace
 
-	buildTablesIsland(map, tables)
+	local hubBoards = buildHub(map, tables)
 	local rankedBoard = buildRankedArena(map, tables)
 	local parkour = buildParkour(map)
 
@@ -942,7 +894,7 @@ function World.build()
 		map = map,
 		tables = tables,
 		rankedBoard = rankedBoard,
-		boards = { rankedBoard, hubBoard },
+		boards = { rankedBoard, hubBoards[1], hubBoards[2] },
 		parkour = parkour,
 	}
 end
