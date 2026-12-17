@@ -58,6 +58,7 @@ remote("RemoteFunction", "SpinGacha")
 remote("RemoteFunction", "GetChairShop")
 remote("RemoteFunction", "BuyChair")
 remote("RemoteFunction", "Teleport")
+remote("RemoteEvent", "TableAction")
 remotesFolder.Parent = ReplicatedStorage
 
 ---------------------------------------------------------------------------
@@ -267,6 +268,24 @@ Players.PlayerRemoving:Connect(function(player)
 	languages[player] = nil
 end)
 
+-- Painel da mesa (quando a pessoa está sentada)
+remotes.TableAction.OnServerEvent:Connect(function(player, action)
+	if action == "bots" then
+		Tables.playWithBots(player)
+	end
+end)
+
+-- Vitrine da Hora: relógio e cadeiras que trocam a cada hora
+task.spawn(function()
+	while true do
+		local ok, err = pcall(World.tickShowcase, os.time())
+		if not ok then
+			warn("[NinguemDisse] vitrine: " .. tostring(err))
+		end
+		task.wait(1)
+	end
+end)
+
 ---------------------------------------------------------------------------
 -- Placar gigante na Arena Ranqueada (top 10 da temporada)
 ---------------------------------------------------------------------------
@@ -283,7 +302,9 @@ task.spawn(function()
 		if #top == 0 then
 			table.insert(lines, "...")
 		end
-		world.rankedBoard.Text = table.concat(lines, "\n")
+		for _, board in ipairs(world.boards) do
+			board.Text = table.concat(lines, "\n")
+		end
 		task.wait(30)
 	end
 end)

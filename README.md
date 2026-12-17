@@ -71,7 +71,8 @@ src/server/   -> ServerScriptService.Server
   RankedService.lua           fila e partidas ranqueadas
   Parkour.lua                 checkpoints, lava e prêmio do topo
   Economy.lua                 moedas, lojas, gacha, baú e pergunta diária
-  ChairFx.lua                 cor, material e efeitos da cadeira equipada
+  ChairBuilder.lua            modelos 3D das cadeiras e efeitos
+  ChairFx.lua                 troca a cadeira da mesa pela cadeira equipada
   Match.lua                   rodadas, revelação, eliminação e resultado
   PlayerData.lua              moedas, vitórias, sequência e rankings (DataStore)
   RarityStats.lua             raridade dinâmica
@@ -117,13 +118,17 @@ Para criar um tema novo, crie outro arquivo em `src/shared/Questions/`. Ele apar
 
 ## O mapa e a HUD
 
-O mapa é montado por código quando o servidor liga (`src/server/World.lua`). Não precisa construir nada no Studio. São ilhas flutuantes num céu noturno com luzes neon, ligadas por pontes. Quem cai no mar volta para a Praça.
+O mapa é montado por código quando o servidor liga (`src/server/World.lua`). Não precisa construir nada no Studio. São ilhas tropicais flutuando num mar azul, de dia, com gramado, areia, penhascos, coqueiros, flores, balões de ar quente e pontes de madeira. Quem cai no mar volta para a Praça.
 
-- **Praça (início):** escultura de cérebro girando, a Máquina de Cadeiras, o quiosque da Loja da Hora, a Loja de Estilo, o Baú Grátis e o orbe da Pergunta Diária.
-- **Ilha das Mesas:** sentar numa cadeira entra na mesa. Palco com a mesa de 8, anel interno com mesas de 3 a 8 e duplas, anel externo com duelos, treino, times 3v3 e 4v4 e a Batalha. Cada mesa tem uma placa com o modo, quantos estão sentados e o estado. Para sair, é só pular.
-- **Arena Ranqueada:** coliseu com mesas próprias, um painel de fila e um placar gigante com o Top 10 da temporada.
-- **Torre do Cérebro (parkour):** 42 plataformas em espiral, com plataformas que se movem, faixas de lava e um checkpoint a cada 7. Quem cai na lava volta no último checkpoint. No topo há um baú com 150 moedas (1 vez por dia) e o título "Escalador do Cérebro".
-- **HUD:** cartão de perfil no canto (foto, divisão e barra de pontos de ranque), moedas no topo e uma grade de botões à esquerda: Ranqueada, Áreas (teleporte entre as ilhas), Máquina de Cadeiras, Loja da Hora, Estilo, Inventário, Estatísticas e Configurações. À direita ficam a Pergunta Diária, o Baú Grátis e os Temas.
+- **Praça das Ideias (início):** a Lâmpada das Ideias numa fonte, a Vitrine da Hora (4 pedestais com as cadeiras da hora e um painel com o relógio "TROCA EM"), a Máquina de Cadeiras (máquina de cápsulas), a Barraca de Estilo, o Baú Grátis, o Poço da Pergunta do Dia e um placar do top global.
+- **Ilha das Mesas:** mesas de madeira em pátios de pedra, com o Coreto (mesa de 8) no centro. Cada mesa tem uma placa grande flutuando com o modo, quantos estão sentados (ex.: 1/2) e o estado. Ao sentar aparece o painel da mesa: Jogar com bots, Temas, Convidar amigos e Sair da mesa.
+- **Arena Ranqueada:** coliseu de arenito com bandeiras, mesas de mármore, balcão da fila e placar gigante com o Top 10 da temporada.
+- **Torre do Cérebro (parkour):** 42 plataformas coloridas em espiral em volta de uma pilha de livros gigantes, com plataformas que se movem, espinhos e um checkpoint (bandeira) a cada 7. No topo há um baú com 150 moedas (1 vez por dia) e o título "Escalador do Cérebro".
+- **HUD:** cartão de perfil no canto (foto, divisão e barra de pontos), moedas no topo e uma grade de botões grandes e coloridos à esquerda: Ranqueada, Áreas, Máquina de Cadeiras, Loja da Hora, Estilo, Inventário, Estatísticas e Configurações. À direita ficam a Pergunta Diária, o Baú Grátis e os Temas.
+
+### Quer um visual ainda melhor?
+
+Tudo é feito com peças simples por código, então fica com cara de "blocos". Para ficar com qualidade de jogo grande, dá para trocar enfeites (árvores, pedras, barracas) por modelos 3D grátis da Loja do Criador do Roblox Studio (Toolbox). Coloque esses modelos numa pasta própria dentro do Workspace (por exemplo `Workspace.Enfeites`): o código só apaga e recria a pasta `NinguemDisseMap` e a pasta `Tables`.
 
 ## Ranqueada
 
@@ -137,7 +142,7 @@ O mapa é montado por código quando o servidor liga (`src/server/World.lua`). N
 
 ## Cadeiras: Máquina e Loja da Hora
 
-- `src/shared/Chairs.lua`: 18 cadeiras originais em 5 raridades (Comum, Rara, Épica, Lendária e Mítica), algumas com fogo, brilho, estrelas ou arco-íris.
+- `src/shared/Chairs.lua`: 25 cadeiras originais em 5 raridades (Comum, Rara, Épica, Lendária e Mítica). Cada uma tem um modelo 3D próprio montado por `src/server/ChairBuilder.lua` (Gatinha, Samurai, Relâmpago, Gelo e Fogo, Trono das Sombras, Trono do Cérebro, Arco-Íris...) e efeitos de partículas (fogo, gelo, raios, aura sombria, estrelas, corações, pétalas, bolhas). A cadeira equipada aparece em qualquer mesa onde você sentar.
 - **Máquina de Cadeiras:** usa só moedas ganhas jogando (250 por giro, 2.250 por 10). As chances ficam sempre na tela: 55% / 28% / 12% / 4% / 1%. Garantia: Épica ou melhor no 10º giro sem sorte, Lendária ou melhor no 60º. Cadeira repetida vira moedas.
 - **Loja da Hora:** 4 cadeiras (uma Comum, uma Rara, uma Épica e uma Lendária, às vezes Mítica) com 0 a 25% de desconto. São as mesmas no mundo todo e trocam a cada hora cheia (UTC).
 - Não existe compra com Robux no sorteio, por causa das regras de caixas de recompensa para menores (no Brasil e em outros países).

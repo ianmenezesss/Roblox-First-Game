@@ -259,6 +259,22 @@ local function onSeatChanged(state, seat)
 	end
 end
 
+-- Botão "Jogar com bots" do painel da mesa: começa já, completando com bots
+function Tables.playWithBots(player)
+	for _, state in pairs(states) do
+		for _, p in pairs(state.occupants) do
+			if p == player then
+				if not state.match and not state.counting then
+					task.spawn(tryStart, state, true)
+					return true
+				end
+				return false
+			end
+		end
+	end
+	return false
+end
+
 function Tables.matchOf(player)
 	return matchOfPlayer[player]
 end

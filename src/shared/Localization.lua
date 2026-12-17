@@ -91,6 +91,8 @@ local STRINGS = {
 		parkour_checkpoint = "🚩 Checkpoint %d salvo!", parkour_reward = "🏆 Topo da torre! +%d moedas e o título Escalador",
 		parkour_done = "Prêmio de hoje já pego. Volte amanhã!", parkour_notTop = "Chegue no topo da torre para pegar o prêmio!",
 		parkour_nocheckpoint = "Você ainda não tem checkpoint",
+		table_bots = "Jogar com bots", table_botsHint = "Sem paciência? Comece já!", table_invite = "Convidar amigos", table_leave = "Sair da mesa",
+		table_inviteOff = "Convites não funcionam no Studio", showcase_buy = "Toque para ver",
 		rules = "Respostas raras valem mais. Se alguém der a mesma resposta que você, os dois perdem pontos!",
 	},
 	en = {
@@ -177,6 +179,8 @@ local STRINGS = {
 		parkour_checkpoint = "🚩 Checkpoint %d saved!", parkour_reward = "🏆 Top of the tower! +%d coins and the Climber title",
 		parkour_done = "Today's prize already claimed. Come back tomorrow!", parkour_notTop = "Reach the top of the tower to claim the prize!",
 		parkour_nocheckpoint = "You don't have a checkpoint yet",
+		table_bots = "Play with bots", table_botsHint = "No patience? Start now!", table_invite = "Invite friends", table_leave = "Leave table",
+		table_inviteOff = "Invites don't work in Studio", showcase_buy = "Tap to see",
 		rules = "Rare answers score more. If someone gives the same answer as you, you both lose points!",
 	},
 	es = {
@@ -263,6 +267,8 @@ local STRINGS = {
 		parkour_checkpoint = "🚩 ¡Checkpoint %d guardado!", parkour_reward = "🏆 ¡Cima de la torre! +%d monedas y el título Escalador",
 		parkour_done = "Premio de hoy ya reclamado. ¡Vuelve mañana!", parkour_notTop = "¡Llega a la cima de la torre para reclamar el premio!",
 		parkour_nocheckpoint = "Aún no tienes checkpoint",
+		table_bots = "Jugar con bots", table_botsHint = "¿Sin paciencia? ¡Empieza ya!", table_invite = "Invitar amigos", table_leave = "Salir de la mesa",
+		table_inviteOff = "Las invitaciones no funcionan en Studio", showcase_buy = "Toca para ver",
 		rules = "Las respuestas raras valen más. ¡Si alguien da la misma respuesta que tú, ambos pierden puntos!",
 	},
 }

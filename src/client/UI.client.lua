@@ -13,7 +13,7 @@ local RemotesFolder = ReplicatedStorage:WaitForChild("Remotes")
 local Remotes = {}
 for _, name in ipairs({ "GetLobbyData", "SetLanguage", "SubmitAnswer", "MatchEvent", "GetProfile", "ProfileChanged",
 	"BuyItem", "EquipItem", "ClaimChest", "GetDaily", "AnswerDaily", "SetThemes",
-	"JoinRanked", "LeaveRanked", "GetRankedInfo", "SpinGacha", "GetChairShop", "BuyChair", "Teleport" }) do
+	"JoinRanked", "LeaveRanked", "GetRankedInfo", "SpinGacha", "GetChairShop", "BuyChair", "Teleport", "TableAction" }) do
 	Remotes[name] = RemotesFolder:WaitForChild(name)
 end
 
@@ -49,8 +49,8 @@ for _, item in ipairs(lobby.items) do
 end
 
 local C = {
-	bg = Color3.fromRGB(24, 26, 38),
-	panel = Color3.fromRGB(40, 44, 66),
+	bg = Color3.fromRGB(36, 74, 160),
+	panel = Color3.fromRGB(58, 108, 205),
 	accent = Color3.fromRGB(255, 196, 0),
 	good = Color3.fromRGB(70, 200, 110),
 	bad = Color3.fromRGB(230, 70, 70),
@@ -58,7 +58,7 @@ local C = {
 	muted = Color3.fromRGB(160, 165, 185),
 	selected = Color3.fromRGB(80, 120, 255),
 	purple = Color3.fromRGB(140, 80, 230),
-	blue = Color3.fromRGB(40, 70, 170),
+	blue = Color3.fromRGB(30, 60, 140),
 }
 
 local function t(key, ...)
@@ -102,6 +102,8 @@ local function label(props)
 	props.Font = props.Font or Enum.Font.FredokaOne
 	props.TextScaled = true
 	props.TextWrapped = true
+	props.TextStrokeColor3 = props.TextStrokeColor3 or Color3.fromRGB(15, 20, 45)
+	props.TextStrokeTransparency = props.TextStrokeTransparency or 0.55
 	return make("TextLabel", props, { make("UITextSizeConstraint", { MaxTextSize = maxText }) })
 end
 
@@ -113,8 +115,11 @@ local function button(props)
 	props.Font = props.Font or Enum.Font.FredokaOne
 	props.TextScaled = true
 	props.AutoButtonColor = true
+	props.TextStrokeColor3 = Color3.fromRGB(15, 20, 45)
+	props.TextStrokeTransparency = props.TextStrokeTransparency or 0.4
 	return make("TextButton", props, {
 		corner(12),
+		make("UIStroke", { Color = Color3.fromRGB(15, 20, 45), Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
 		make("UITextSizeConstraint", { MaxTextSize = maxText }),
 		make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }),
 	})
@@ -156,7 +161,7 @@ end
 
 -- cartão de perfil (canto superior esquerdo): foto, nome, divisão e barra de pontos
 local profileCard = make("Frame", { Size = UDim2.fromOffset(300, 92), Position = UDim2.fromOffset(14, 14), BackgroundColor3 = C.bg, BackgroundTransparency = 0.1, Parent = gui },
-	{ corner(18), stroke(Color3.fromRGB(0, 220, 255), 2), gradient(Color3.fromRGB(30, 34, 70), Color3.fromRGB(16, 16, 34), 0) })
+	{ corner(18), stroke(Color3.fromRGB(20, 30, 70), 3), gradient(Color3.fromRGB(90, 160, 255), Color3.fromRGB(40, 80, 190)) })
 local avatar = make("ImageLabel", { Size = UDim2.fromOffset(72, 72), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = C.panel, Parent = profileCard }, { corner(36), stroke(C.accent, 2) })
 task.spawn(function()
 	local ok, image = pcall(function()
@@ -181,6 +186,23 @@ local coinLabel = label({ Size = UDim2.new(1, -64, 1, 0), Position = UDim2.fromO
 local hintLabel = label({ Size = UDim2.fromOffset(620, 30), Position = UDim2.new(0.5, 0, 1, -20), AnchorPoint = Vector2.new(0.5, 1), MaxText = 22,
 	TextStrokeTransparency = 0.3, Text = "", Parent = gui })
 
+-- painel da mesa (aparece quando você senta numa mesa casual)
+local seatPanel = make("Frame", { Size = UDim2.fromOffset(560, 150), Position = UDim2.new(0.5, 0, 1, -56), AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1,
+	Visible = false, Parent = gui })
+local function seatButton(text, pos, size, a, b)
+	local btn = make("TextButton", { Size = size, Position = pos, BackgroundColor3 = Color3.new(1, 1, 1), Text = text, Font = Enum.Font.LuckiestGuy, TextScaled = true,
+		TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0, TextStrokeColor3 = Color3.fromRGB(15, 20, 45), AutoButtonColor = true, Parent = seatPanel },
+		{ corner(14), make("UIStroke", { Color = Color3.fromRGB(15, 20, 45), Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+			make("UIGradient", { Color = ColorSequence.new(a, b), Rotation = 90 }), make("UITextSizeConstraint", { MaxTextSize = 26 }),
+			make("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }) })
+	return btn
+end
+local seatBotsHint = label({ Size = UDim2.new(0.42, 0, 0, 26), Position = UDim2.new(0.58, 0, 0, 0), MaxText = 20, TextStrokeTransparency = 0, Parent = seatPanel })
+local seatBots = seatButton("", UDim2.new(0.58, 0, 0, 28), UDim2.new(0.42, 0, 0, 64), Color3.fromRGB(120, 230, 90), Color3.fromRGB(40, 160, 40))
+local seatThemes = seatButton("", UDim2.new(0, 0, 0, 0), UDim2.new(0.55, 0, 0, 44), Color3.fromRGB(90, 170, 255), Color3.fromRGB(30, 90, 210))
+local seatInvite = seatButton("", UDim2.new(0, 0, 0, 52), UDim2.new(0.55, 0, 0, 44), Color3.fromRGB(255, 220, 70), Color3.fromRGB(240, 160, 0))
+local seatLeave = seatButton("", UDim2.new(0, 0, 0, 104), UDim2.new(0.55, 0, 0, 44), Color3.fromRGB(255, 100, 110), Color3.fromRGB(200, 30, 60))
+
 -- fila ranqueada (aparece embaixo das moedas)
 local queueBar = make("Frame", { Size = UDim2.fromOffset(380, 48), Position = UDim2.new(0.5, 0, 0, 76), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.new(1, 1, 1), Visible = false, Parent = gui },
 	{ corner(24), stroke(Color3.fromRGB(255, 120, 120), 2), gradient(Color3.fromRGB(200, 30, 60), Color3.fromRGB(110, 10, 40), 0) })
@@ -188,14 +210,15 @@ local queueLabel = label({ Size = UDim2.new(1, -130, 1, 0), Position = UDim2.fro
 local queueLeave = button({ Size = UDim2.fromOffset(110, 36), Position = UDim2.new(1, -116, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = C.bg, MaxText = 16, Parent = queueBar })
 
 -- grade de botões (esquerda)
-local leftGrid = make("Frame", { Size = UDim2.fromOffset(200, 520), Position = UDim2.new(0, 14, 0, 120), BackgroundTransparency = 1, Parent = gui },
-	{ make("UIGridLayout", { CellSize = UDim2.fromOffset(94, 94), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }) })
+local leftGrid = make("Frame", { Size = UDim2.fromOffset(222, 520), Position = UDim2.new(0, 14, 0, 118), BackgroundTransparency = 1, Parent = gui },
+	{ make("UIGridLayout", { CellSize = UDim2.fromOffset(104, 104), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }) })
 
 local function gridButton(order, icon, colorA, colorB)
 	local b = make("TextButton", { LayoutOrder = order, BackgroundColor3 = Color3.new(1, 1, 1), Text = "", AutoButtonColor = true, Parent = leftGrid },
-		{ corner(20), stroke(Color3.fromRGB(255, 255, 255), 2), gradient(colorA, colorB) })
-	label({ Size = UDim2.new(1, 0, 0.58, 0), Position = UDim2.fromScale(0, 0.04), Text = icon, MaxText = 40, Parent = b })
-	local caption = label({ Name = "Caption", Size = UDim2.new(1, -8, 0.34, 0), Position = UDim2.new(0, 4, 0.62, 0), MaxText = 15, TextStrokeTransparency = 0.3, Parent = b })
+		{ corner(22), stroke(Color3.fromRGB(20, 20, 45), 4), gradient(colorA, colorB) })
+	label({ Size = UDim2.new(1, 0, 0.58, 0), Position = UDim2.fromScale(0, 0.03), Text = icon, MaxText = 48, Parent = b })
+	local caption = label({ Name = "Caption", Size = UDim2.new(1, -8, 0.34, 0), Position = UDim2.new(0, 4, 0.62, 0), MaxText = 17, Font = Enum.Font.LuckiestGuy,
+		TextStrokeTransparency = 0, Parent = b })
 	b.MouseEnter:Connect(function()
 		TweenService:Create(b, TweenInfo.new(0.12), { Rotation = -4 }):Play()
 	end)
@@ -219,7 +242,7 @@ task.spawn(function()
 	while true do
 		TweenService:Create(s, TweenInfo.new(0.8), { Color = Color3.fromRGB(255, 230, 0), Thickness = 4 }):Play()
 		task.wait(0.8)
-		TweenService:Create(s, TweenInfo.new(0.8), { Color = Color3.fromRGB(255, 255, 255), Thickness = 2 }):Play()
+		TweenService:Create(s, TweenInfo.new(0.8), { Color = Color3.fromRGB(20, 20, 45), Thickness = 4 }):Play()
 		task.wait(0.8)
 	end
 end)
@@ -228,8 +251,8 @@ end)
 local rightCol = make("Frame", { Size = UDim2.fromOffset(230, 230), Position = UDim2.new(1, -14, 0, 70), AnchorPoint = Vector2.new(1, 0), BackgroundTransparency = 1, Parent = gui },
 	{ make("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }) })
 local function sideButton(order, height, a, b)
-	local btn = button({ LayoutOrder = order, Size = UDim2.new(1, 0, 0, height), BackgroundColor3 = Color3.new(1, 1, 1), MaxText = 20, TextStrokeTransparency = 0.4, Parent = rightCol })
-	stroke(Color3.new(1, 1, 1), 2).Parent = btn
+	local btn = button({ LayoutOrder = order, Size = UDim2.new(1, 0, 0, height), BackgroundColor3 = Color3.new(1, 1, 1), MaxText = 22, TextStrokeTransparency = 0,
+		Font = Enum.Font.LuckiestGuy, Parent = rightCol })
 	gradient(a, b).Parent = btn
 	return btn
 end
@@ -242,10 +265,11 @@ local bottomBar = leftGrid -- escondida durante a partida
 -- Janela central (uma por vez)
 ---------------------------------------------------------------------------
 local modal = make("Frame", { Size = UDim2.fromScale(0.58, 0.72), Position = UDim2.fromScale(0.53, 0.5), AnchorPoint = Vector2.new(0.5, 0.5),
-	BackgroundColor3 = Color3.new(1, 1, 1), Visible = false, ZIndex = 20, Parent = gui }, { corner(22), stroke(Color3.fromRGB(0, 220, 255), 3),
-	gradient(Color3.fromRGB(34, 30, 72), Color3.fromRGB(14, 14, 30)),
+	BackgroundColor3 = Color3.new(1, 1, 1), Visible = false, ZIndex = 20, Parent = gui }, { corner(22), stroke(Color3.fromRGB(20, 30, 70), 4),
+	gradient(Color3.fromRGB(80, 150, 250), Color3.fromRGB(36, 74, 170)),
 	make("UIPadding", { PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 12), PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }) })
-local modalTitle = label({ Size = UDim2.new(1, -50, 0, 40), TextColor3 = C.accent, MaxText = 32, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 21, Parent = modal })
+local modalTitle = label({ Size = UDim2.new(1, -50, 0, 40), TextColor3 = C.accent, MaxText = 34, TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.LuckiestGuy,
+	TextStrokeTransparency = 0, ZIndex = 21, Parent = modal })
 local closeButton = button({ Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -40, 0, 0), Text = "✕", BackgroundColor3 = C.bad, ZIndex = 21, Parent = modal })
 local modalBody = make("Frame", { Size = UDim2.new(1, 0, 1, -50), Position = UDim2.fromOffset(0, 50), BackgroundTransparency = 1, ZIndex = 21, Parent = modal })
 
@@ -530,7 +554,7 @@ local function updateRankCard()
 end
 
 local function panelBox(parent, props)
-	props.BackgroundColor3 = props.BackgroundColor3 or Color3.fromRGB(28, 28, 58)
+	props.BackgroundColor3 = props.BackgroundColor3 or Color3.fromRGB(30, 62, 140)
 	props.ZIndex = props.ZIndex or 21
 	props.Parent = parent
 	return make("Frame", props, { corner(14), stroke(Color3.fromRGB(80, 90, 160), 1) })
@@ -586,7 +610,7 @@ local function openRanked()
 	local medals = { "🥇", "🥈", "🥉" }
 	for _, row in ipairs(info.top) do
 		local rowTier = Ranked.tierFor(row.rp)
-		local f = make("Frame", { LayoutOrder = row.rank, Size = UDim2.new(1, -6, 0, 32), BackgroundColor3 = row.isYou and C.blue or Color3.fromRGB(40, 40, 80), ZIndex = 23, Parent = list }, { corner(8) })
+		local f = make("Frame", { LayoutOrder = row.rank, Size = UDim2.new(1, -6, 0, 32), BackgroundColor3 = row.isYou and C.blue or Color3.fromRGB(70, 120, 215), ZIndex = 23, Parent = list }, { corner(8) })
 		label({ Size = UDim2.new(0.7, 0, 1, 0), Position = UDim2.fromOffset(8, 0), TextXAlignment = Enum.TextXAlignment.Left, MaxText = 16, ZIndex = 24, Font = Enum.Font.GothamBold,
 			Text = (medals[row.rank] or ("#" .. row.rank)) .. " " .. row.name, Parent = f })
 		label({ Size = UDim2.new(0.3, -12, 1, 0), Position = UDim2.fromScale(0.7, 0), TextXAlignment = Enum.TextXAlignment.Right, MaxText = 16, ZIndex = 24,
@@ -625,7 +649,7 @@ end
 local function chairCard(parent, itemId, order, extra)
 	local item = ITEM_BY_ID[itemId]
 	local rarity = RARITY[item.rarity]
-	local card = make("Frame", { LayoutOrder = order, BackgroundColor3 = Color3.fromRGB(26, 26, 52), ZIndex = 22, Parent = parent }, { corner(14), stroke(rarity.color, 3) })
+	local card = make("Frame", { LayoutOrder = order, BackgroundColor3 = Color3.fromRGB(30, 62, 140), ZIndex = 22, Parent = parent }, { corner(14), stroke(rarity.color, 4) })
 	local swatch = make("Frame", { Size = UDim2.new(1, -16, 0, 56), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = Color3.fromRGB(item.color[1], item.color[2], item.color[3]), ZIndex = 23, Parent = card },
 		{ corner(10) })
 	label({ Size = UDim2.fromScale(1, 1), Text = item.effect == "fire" and "🔥🪑" or (item.effect == "rainbow" and "🌈🪑" or (item.effect and "✨🪑" or "🪑")), MaxText = 34, ZIndex = 24, Parent = swatch })
@@ -647,7 +671,7 @@ local function openGacha(lastResults)
 	label({ Size = UDim2.new(1, 0, 0, 30), Text = "📜 " .. t("gacha_odds"), TextColor3 = C.accent, MaxText = 20, ZIndex = 22, Parent = oddsBox })
 	for i, o in ipairs(shop.odds) do
 		local r = RARITY[o.rarity]
-		local row = make("Frame", { Size = UDim2.new(1, -16, 0, 34), Position = UDim2.fromOffset(8, 30 + i * 38), BackgroundColor3 = Color3.fromRGB(40, 40, 80), ZIndex = 22, Parent = oddsBox }, { corner(8) })
+		local row = make("Frame", { Size = UDim2.new(1, -16, 0, 34), Position = UDim2.fromOffset(8, 30 + i * 38), BackgroundColor3 = Color3.fromRGB(70, 120, 215), ZIndex = 22, Parent = oddsBox }, { corner(8) })
 		make("Frame", { Size = UDim2.new(0, 8, 1, 0), BackgroundColor3 = r.color, ZIndex = 23, Parent = row }, { corner(4) })
 		label({ Size = UDim2.new(0.62, 0, 1, 0), Position = UDim2.fromOffset(14, 0), Text = t("rarity_" .. o.rarity), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = r.color, MaxText = 18, ZIndex = 23, Parent = row })
 		label({ Size = UDim2.new(0.34, -6, 1, 0), Position = UDim2.fromScale(0.64, 0), Text = o.chance .. "%", TextXAlignment = Enum.TextXAlignment.Right, MaxText = 18, ZIndex = 23, Parent = row })
@@ -871,14 +895,43 @@ end)
 local chestReadyAt = os.clock() + profile.chestWait
 
 local function updateHint()
+	seatPanel.Visible = seated and not inMatch
+	seatBots.Visible = currentMode ~= "practice"
+	seatBotsHint.Visible = seatBots.Visible
 	if inMatch then
 		hintLabel.Text = ""
 	elseif seated then
-		hintLabel.Text = "🪑 " .. t("leaveHint")
+		hintLabel.Text = ""
 	else
 		hintLabel.Text = "👉 " .. t("sitHint")
 	end
 end
+
+seatBots.Activated:Connect(function()
+	Remotes.TableAction:FireServer("bots")
+end)
+seatThemes.Activated:Connect(openThemes)
+seatInvite.Activated:Connect(function()
+	local SocialService = game:GetService("SocialService")
+	local ok, can = pcall(function()
+		return SocialService:CanSendGameInviteAsync(player)
+	end)
+	if ok and can then
+		pcall(function()
+			SocialService:PromptGameInvite(player)
+		end)
+	else
+		showBanner(t("table_inviteOff"), 2)
+	end
+end)
+seatLeave.Activated:Connect(function()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.Sit = false
+		humanoid.Jump = true
+	end
+end)
 
 refreshTexts = function()
 	shopCaption.Text = t("style")
@@ -892,6 +945,11 @@ refreshTexts = function()
 	statsCaption.Text = t("stats")
 	settingsCaption.Text = t("settings")
 	themesButton.Text = "🧩 " .. t("themes")
+	seatBotsHint.Text = t("table_botsHint")
+	seatBots.Text = "🤖 " .. t("table_bots")
+	seatThemes.Text = "🧩 " .. t("themes")
+	seatInvite.Text = "💌 " .. t("table_invite")
+	seatLeave.Text = "🚪 " .. t("table_leave")
 	dailyButton.Text = "❓ " .. t("daily") .. "\n" .. (profile.dailyDone and t("dailyDone") or t("dailyAnswerNow"))
 	coinLabel.Text = formatCoins(profile.coins)
 	updateHint()
@@ -936,10 +994,11 @@ local function setupTableSign(model)
 	if not anchor then
 		return
 	end
-	local bb = make("BillboardGui", { Name = "TableSign", Adornee = anchor, Size = UDim2.fromOffset(200, 90), MaxDistance = 110, AlwaysOnTop = false, Parent = gui })
-	local title = label({ Size = UDim2.new(1, 0, 0.36, 0), MaxText = 26, TextStrokeTransparency = 0, TextColor3 = C.accent, Parent = bb })
-	local count = label({ Size = UDim2.new(1, 0, 0.36, 0), Position = UDim2.fromScale(0, 0.34), MaxText = 30, TextStrokeTransparency = 0, Parent = bb })
-	local status = label({ Size = UDim2.new(1, 0, 0.3, 0), Position = UDim2.fromScale(0, 0.7), MaxText = 18, TextStrokeTransparency = 0.2, TextColor3 = C.text, Font = Enum.Font.GothamBold, Parent = bb })
+	-- placa grande flutuando sobre a mesa (tamanho em studs: cresce de perto, diminui de longe)
+	local bb = make("BillboardGui", { Name = "TableSign", Adornee = anchor, Size = UDim2.fromScale(12, 6.5), MaxDistance = 140, AlwaysOnTop = false, LightInfluence = 0, Parent = gui })
+	local title = label({ Size = UDim2.new(1, 0, 0.3, 0), MaxText = 60, TextStrokeTransparency = 0, TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.LuckiestGuy, Parent = bb })
+	local count = label({ Size = UDim2.new(1, 0, 0.42, 0), Position = UDim2.fromScale(0, 0.28), MaxText = 110, TextStrokeTransparency = 0, Font = Enum.Font.LuckiestGuy, Parent = bb })
+	local status = label({ Size = UDim2.new(1, 0, 0.26, 0), Position = UDim2.fromScale(0, 0.72), MaxText = 44, TextStrokeTransparency = 0, TextColor3 = C.text, Font = Enum.Font.LuckiestGuy, Parent = bb })
 	local function update()
 		local modeId = model:GetAttribute("Mode")
 		title.Text = lobby.modes[modeId] or modeId
@@ -977,6 +1036,30 @@ local function setupTableSign(model)
 	model.AttributeChanged:Connect(update)
 	table.insert(signUpdaters, update)
 end
+
+-- Etiquetas da Vitrine da Hora (nome, raridade e preço no idioma de cada um)
+local function setupShowcaseLabel(bb)
+	if not bb:IsA("BillboardGui") or bb.Name ~= "ShowcaseLabel" then
+		return
+	end
+	local item = ITEM_BY_ID[bb:GetAttribute("ChairId")]
+	if not item then
+		return
+	end
+	local rarity = RARITY[item.rarity]
+	local discount = bb:GetAttribute("Discount") or 0
+	label({ Size = UDim2.new(1, 0, 0.4, 0), Text = item.name, Font = Enum.Font.LuckiestGuy, MaxText = 26, TextStrokeTransparency = 0, Parent = bb })
+	label({ Size = UDim2.new(1, 0, 0.26, 0), Position = UDim2.fromScale(0, 0.38), Text = t("rarity_" .. item.rarity), TextColor3 = rarity and rarity.color or C.text,
+		Font = Enum.Font.LuckiestGuy, MaxText = 20, TextStrokeTransparency = 0, Parent = bb })
+	label({ Size = UDim2.new(1, 0, 0.34, 0), Position = UDim2.fromScale(0, 0.64), Font = Enum.Font.LuckiestGuy, MaxText = 24, TextStrokeTransparency = 0, TextColor3 = C.accent, Parent = bb,
+		Text = "🪙 " .. formatCoins(bb:GetAttribute("Price") or 0) .. (discount > 0 and ("  -" .. discount .. "%") or "") })
+end
+for _, d in ipairs(Workspace:GetDescendants()) do
+	setupShowcaseLabel(d)
+end
+Workspace.DescendantAdded:Connect(function(d)
+	task.defer(setupShowcaseLabel, d)
+end)
 
 local tablesFolder = Workspace:WaitForChild("Tables", 30)
 if tablesFolder then
