@@ -1,0 +1,113 @@
+# Ninguém Disse! (Nobody Said It!)
+
+Jogo para o Roblox, do gênero "nomeie algo que ninguém pensou". Todos da mesa recebem a mesma pergunta, cada um digita UMA resposta, e quanto mais rara a resposta, mais pontos ela vale. O nome aparece em cada idioma em `src/shared/Localization.lua`.
+
+## O que este jogo tem a mais
+
+| Recurso | Como funciona |
+|---|---|
+| **Bônus negativo por resposta repetida** | Se 2 ou mais jogadores dão a mesma resposta (mesmo em idiomas diferentes, como "cachorro" e "dog"), todos eles perdem pontos. Os valores estão em `Config.DUPLICATE`. |
+| **Seletor de temas** | No menu, o jogador escolhe "Geral" (mistura tudo) ou um ou mais temas (Anime, Comida, Animais...). Na mesa, os temas mais votados pelos jogadores vencem. |
+| **Mais modos** | Duelo 1v1, Duplas 2v2, Times 3v3 e 4v4, Mesas de 3, 4, 5, 6, 7 e 8, Batalha eliminatória e Treino contra bots. |
+| **Banco grande e multilíngue** | 13 temas, 95 perguntas e cerca de 3.000 respostas aceitas, em português, inglês e espanhol. O jogo usa o idioma do Roblox do jogador, que pode trocar no menu. |
+| **Sem repetir perguntas** | O servidor lembra as últimas 60 perguntas e cada jogador guarda as últimas 300 que viu. |
+| **Raridade de verdade** | Depois de 200 respostas numa pergunta, a raridade passa a vir do que os jogadores do mundo todo responderam (`RarityStats`). |
+| **Sem gacha** | As moedas saem só de jogar. Isso evita o problema dos loot boxes pagos. |
+
+## Pontuação
+
+| Raridade | Pontos |
+|---|---|
+| Comum | 10 |
+| Incomum | 25 |
+| Raro | 50 |
+| Épico | 75 |
+| Lendário | 100 |
+| Resposta que não vale / sem resposta | 0 |
+
+**Resposta repetida:** pontos = base × multiplicador + penalidade, e nunca menos de -30 numa rodada.
+
+| Quantos deram a mesma resposta | Multiplicador | Penalidade | Comum (10) | Lendário (100) |
+|---|---|---|---|---|
+| 1 | 100% | 0 | 10 | 100 |
+| 2 | 50% | -10 | **-5** | 40 |
+| 3 | 35% | -20 | **-16** | 15 |
+| 4 ou mais | 25% | -30 | **-27** | -5 |
+
+Nos modos em times, a repetição entre colegas também é punida, então o time precisa combinar respostas diferentes (`PUNISH_TEAMMATES`).
+
+Erros de digitação: palavras de 4 a 6 letras aceitam 1 erro e as maiores aceitam 2. Acentos, maiúsculas, hífens e artigos ("o", "the", "el") são ignorados.
+
+## Modos
+
+| Modo | Jogadores | Regra |
+|---|---|---|
+| Duelo 1v1 | 2 | 7 rodadas, maior pontuação vence |
+| Duplas 2v2 / Times 3v3 / 4v4 | 4 / 6 / 8 | Pontos somados por time |
+| Mesas de 3 a 8 | 3 a 8 | Todos contra todos, 7 rodadas |
+| Batalha | 8 | A partir da 2ª rodada, o último no placar sai. Os 2 últimos fazem uma final de 3 rodadas começando do zero |
+| Treino | 1 + 3 bots | 5 rodadas, para aprender |
+
+Se a fila demorar 20 segundos, a mesa é completada com bots. Partidas com bots dão moedas, mas não contam no ranking.
+
+## Estrutura (Rojo)
+
+```
+default.project.json          mapeia as pastas para o Roblox
+src/shared/   -> ReplicatedStorage.Shared
+  Config.lua                  números do jogo (pontos, tempos, modos)
+  TextNormalizer.lua          acentos, artigos, erros de digitação
+  QuestionBank.lua            índice de respostas e escolha de perguntas
+  Scoring.lua                 pontuação e bônus negativo
+  Localization.lua            textos da interface (pt/en/es)
+  Questions/*.lua             um arquivo por tema
+src/server/   -> ServerScriptService.Server
+  Main.server.lua             filas, votação de temas, bots e início das partidas
+  Match.lua                   rodadas, revelação, eliminação e resultado
+  PlayerData.lua              moedas, vitórias, sequência e rankings (DataStore)
+  RarityStats.lua             raridade dinâmica
+  Bots.lua                    bots
+src/client/   -> StarterPlayerScripts.Client
+  UI.client.lua               menu, rodada, revelação e placar
+tests/
+  run_tests.lua               testes da lógica (Lua 5.4)
+  sim/                        simulação de partidas completas no Luau
+```
+
+## Como adicionar perguntas
+
+Cada resposta é um texto `"português|inglês|espanhol"`. Apelidos vão separados por `/`. Sem `|`, o mesmo texto vale para os três idiomas.
+
+```lua
+{
+	id = "food_fruit", -- único no jogo todo
+	q = { pt = "Nomeie uma fruta", en = "Name a fruit", es = "Nombra una fruta" },
+	a = {
+		c = { "maçã|apple|manzana" },               -- comum
+		u = { "morango|strawberry|fresa/frutilla" }, -- incomum
+		r = { "kiwi" },                              -- raro
+		e = { "maracujá|passion fruit|maracuyá" },   -- épico
+		l = { "jabuticaba" },                        -- lendário
+	},
+},
+```
+
+Para criar um tema novo, crie outro arquivo em `src/shared/Questions/`. Ele aparece sozinho no seletor.
+
+## Rodar no Roblox Studio
+
+1. Instale o [Rojo](https://rojo.space) (plugin do Studio e programa).
+2. Na pasta do projeto, rode `rojo serve`.
+3. No Studio, abra um lugar vazio, clique em Rojo, depois em Connect, e dê Play.
+4. Para DataStore funcionar no Studio, ative em Game Settings, Security, "Enable Studio Access to API Services".
+
+## Testes
+
+- `lua tests/run_tests.lua` checa o banco (traduções, raridades, palavras repetidas), o reconhecimento de respostas, a pontuação e o seletor de temas.
+- `python3 tests/sim/build.py . && luau tests/sim/bundle.lua` simula partidas completas de Duelo, Duplas, Mesa de 5, Batalha e Treino.
+
+## Próximos passos
+
+- Mesas físicas no mapa (sentar numa cadeira entra na fila do modo daquela mesa).
+- Loja de cosméticos com moedas (cadeiras, efeitos de resposta), recompensa diária e quadros de ranking no lobby.
+- Mais perguntas, novos temas e mais idiomas.
