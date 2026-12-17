@@ -72,7 +72,7 @@ local STRINGS = {
 		rules = "Rare answers score more. If someone gives the same answer as you, you both lose points!",
 	},
 	es = {
-		title = "Ninguém Disse!",
+		title = "¡Nadie lo Dijo!",
 		tagline = "¡Piensa en lo que nadie pensó!",
 		play = "Jugar",
 		cancel = "Cancelar",
