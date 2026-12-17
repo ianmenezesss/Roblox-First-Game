@@ -62,7 +62,16 @@ src/shared/   -> ReplicatedStorage.Shared
   Localization.lua            textos da interface (pt/en/es)
   Questions/*.lua             um arquivo por tema
 src/server/   -> ServerScriptService.Server
-  Main.server.lua             filas, votação de temas, bots e início das partidas
+  Ranked.lua                  divisões e cálculo dos pontos de ranque
+  Chairs.lua                  cadeiras, Máquina de Cadeiras e Loja da Hora
+  Cosmetics.lua               títulos e emblemas
+  Main.server.lua             liga tudo: mapa, mesas, ranqueada, parkour, loja
+  World.lua                   monta as ilhas por código
+  Tables.lua                  mesas físicas (sentar = entrar)
+  RankedService.lua           fila e partidas ranqueadas
+  Parkour.lua                 checkpoints, lava e prêmio do topo
+  Economy.lua                 moedas, lojas, gacha, baú e pergunta diária
+  ChairFx.lua                 cor, material e efeitos da cadeira equipada
   Match.lua                   rodadas, revelação, eliminação e resultado
   PlayerData.lua              moedas, vitórias, sequência e rankings (DataStore)
   RarityStats.lua             raridade dinâmica
@@ -104,16 +113,34 @@ Para criar um tema novo, crie outro arquivo em `src/shared/Questions/`. Ele apar
 ## Testes
 
 - `lua tests/run_tests.lua` checa o banco (traduções, raridades, palavras repetidas), o reconhecimento de respostas, a pontuação e o seletor de temas.
-- `python3 tests/sim/build.py . && luau tests/sim/bundle.lua` simula partidas completas de Duelo, Duplas, Mesa de 5, Batalha e Treino.
+- `python3 tests/sim/build.py . && luau tests/sim/bundle.lua` simula partidas completas de Duelo, Duplas, Mesa de 5, Batalha, Treino e Ranqueada (1v1 e de 4).
 
 ## O mapa e a HUD
 
-O mapa é montado por código quando o servidor liga (`src/server/World.lua`). Não precisa construir nada no Studio.
+O mapa é montado por código quando o servidor liga (`src/server/World.lua`). Não precisa construir nada no Studio. São ilhas flutuantes num céu noturno com luzes neon, ligadas por pontes. Quem cai no mar volta para a Praça.
 
-- **Mesas físicas:** basta sentar numa cadeira para entrar. Tem duelos 1v1, duplas 2v2, times 3v3 e 4v4, mesas de 3 a 7, uma mesa de 8 no Palco Principal, uma Arena de Batalha e 4 mesas de treino contra bots perto da entrada. Cada mesa mostra uma placa com o modo, quantos estão sentados (ex.: 1/2) e o estado (esperando, "bots em 12s", "começa em 3...", "Rodada 2/7"). Para sair da mesa, é só pular.
-- **HUD:** moedas no topo e, embaixo, os botões Loja, Inventário, Estatísticas e Configurações (onde se troca o idioma). À direita ficam a Pergunta Diária, o Baú Grátis (a cada 4 horas) e o botão Temas, que define os temas preferidos e vale como voto quando a partida começa.
-- **No mapa:** a barraca da Loja, o Baú Grátis, o pedestal da Pergunta Diária e um quadro com o Top 10 de vitórias.
-- **Cosméticos originais** (`src/shared/Cosmetics.lua`): títulos acima da cabeça, cores de cadeira e emblemas que aparecem ao lado das suas respostas. Tudo é comprado com moedas ganhas jogando, sem sorteio.
+- **Praça (início):** escultura de cérebro girando, a Máquina de Cadeiras, o quiosque da Loja da Hora, a Loja de Estilo, o Baú Grátis e o orbe da Pergunta Diária.
+- **Ilha das Mesas:** sentar numa cadeira entra na mesa. Palco com a mesa de 8, anel interno com mesas de 3 a 8 e duplas, anel externo com duelos, treino, times 3v3 e 4v4 e a Batalha. Cada mesa tem uma placa com o modo, quantos estão sentados e o estado. Para sair, é só pular.
+- **Arena Ranqueada:** coliseu com mesas próprias, um painel de fila e um placar gigante com o Top 10 da temporada.
+- **Torre do Cérebro (parkour):** 42 plataformas em espiral, com plataformas que se movem, faixas de lava e um checkpoint a cada 7. Quem cai na lava volta no último checkpoint. No topo há um baú com 150 moedas (1 vez por dia) e o título "Escalador do Cérebro".
+- **HUD:** cartão de perfil no canto (foto, divisão e barra de pontos de ranque), moedas no topo e uma grade de botões à esquerda: Ranqueada, Áreas (teleporte entre as ilhas), Máquina de Cadeiras, Loja da Hora, Estilo, Inventário, Estatísticas e Configurações. À direita ficam a Pergunta Diária, o Baú Grátis e os Temas.
+
+## Ranqueada
+
+- Fila separada (1v1 ou arena de 4). O jogo junta pessoas com pontos parecidos; a faixa aceita cresce com o tempo de espera.
+- Pontos de ranque (RP) no estilo Elo: ganhar de alguém mais forte vale mais. Vitória vale no mínimo +8; sequência de vitórias dá bônus de até +16; derrota tira no máximo 30. Ninguém fica abaixo de 0.
+- As 5 primeiras partidas da temporada (classificação) valem 1,5x.
+- Divisões: Bronze, Prata, Ouro, Platina, Diamante, Mestre (cada uma com III, II, I) e Lenda. Ouro, Diamante e Lenda dão títulos exclusivos.
+- Sair no meio conta como derrota (a penalidade fica salva mesmo se a pessoa fechar o jogo).
+- Top global por temporada (OrderedDataStore `NinguemDisse_RP_S1`). Para começar uma nova temporada, mude `Config.RANKED.SEASON`.
+- Partidas ranqueadas são só entre pessoas. **Só dentro do Roblox Studio** a fila é completada com bots depois de 12 segundos, para dar para testar sozinho.
+
+## Cadeiras: Máquina e Loja da Hora
+
+- `src/shared/Chairs.lua`: 18 cadeiras originais em 5 raridades (Comum, Rara, Épica, Lendária e Mítica), algumas com fogo, brilho, estrelas ou arco-íris.
+- **Máquina de Cadeiras:** usa só moedas ganhas jogando (250 por giro, 2.250 por 10). As chances ficam sempre na tela: 55% / 28% / 12% / 4% / 1%. Garantia: Épica ou melhor no 10º giro sem sorte, Lendária ou melhor no 60º. Cadeira repetida vira moedas.
+- **Loja da Hora:** 4 cadeiras (uma Comum, uma Rara, uma Épica e uma Lendária, às vezes Mítica) com 0 a 25% de desconto. São as mesmas no mundo todo e trocam a cada hora cheia (UTC).
+- Não existe compra com Robux no sorteio, por causa das regras de caixas de recompensa para menores (no Brasil e em outros países).
 
 ## Próximos passos
 

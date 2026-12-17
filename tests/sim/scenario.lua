@@ -11,7 +11,7 @@ local function fakePlayer(id, name)
   return p
 end
 local events = {}
-for _, modeId in ipairs({ "duel", "duo", "table5", "battle", "practice" }) do
+for _, modeId in ipairs({ "duel", "duo", "table5", "battle", "practice", "ranked1", "ranked4" }) do
   local A, B = fakePlayer(1, "Ana"), fakePlayer(2, "Beto")
   PlayerData.load(A); PlayerData.load(B)
   local mode = require("Shared.Config").MODES[modeId]

@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local Cosmetics = require(Shared.Cosmetics)
 local Scoring = require(Shared.Scoring)
+local Chairs = require(Shared.Chairs)
 
 local PlayerData = require(script.Parent.PlayerData)
 
@@ -33,6 +34,12 @@ local function profileOf(player)
 		chestWait = chestWait,
 		dailyDone = data.dailyKey == os.date("!%Y-%m-%d"),
 		themes = data.themes,
+		rp = data.rp,
+		rankedMatches = data.rankedMatches,
+		rankedWins = data.rankedWins,
+		rankedStreak = data.rankedStreak,
+		pity = data.pity,
+		parkourCheckpoint = data.parkourCheckpoint,
 	}
 end
 
@@ -112,7 +119,8 @@ function Economy.init(deps)
 	remotes.BuyItem.OnServerInvoke = function(player, itemId)
 		local data = PlayerData.get(player)
 		local item = Cosmetics.BY_ID[itemId]
-		if not data or not item then
+		-- cadeiras saem na Máquina ou na Loja da Hora; títulos de recompensa não se compram
+		if not data or not item or item.reward or item.slot == "chair" or not item.price then
 			return false, "invalid"
 		end
 		if data.owned[itemId] then
@@ -230,6 +238,96 @@ function Economy.init(deps)
 		data.themes = clean
 		push(player)
 	end)
+
+	-------------------------------------------------------------------
+	-- Máquina de Cadeiras (gacha só com moedas do jogo; chances visíveis)
+	-------------------------------------------------------------------
+	local rng = Random.new()
+	local function nextNumber()
+		return rng:NextNumber()
+	end
+	local function randInt(a, b)
+		return rng:NextInteger(a, b)
+	end
+
+	remotes.SpinGacha.OnServerInvoke = function(player, count)
+		local data = PlayerData.get(player)
+		count = (count == 10) and 10 or 1
+		local cost = count == 10 and Chairs.SPIN10_COST or Chairs.SPIN_COST
+		if not data then
+			return false, "invalid"
+		end
+		if data.coins < cost then
+			return false, "noCoins"
+		end
+		data.coins -= cost
+		data.pity = data.pity or { sinceEpic = 0, sinceLegendary = 0 }
+		local results = {}
+		local refund = 0
+		for _ = 1, count do
+			local item = Chairs.roll(data.pity, nextNumber, randInt)
+			local duplicate = data.owned[item.id] == true
+			local coins = 0
+			if duplicate then
+				coins = Chairs.RARITY_BY_ID[item.rarity].refund
+				refund += coins
+			end
+			data.owned[item.id] = true
+			table.insert(results, { id = item.id, rarity = item.rarity, duplicate = duplicate, coins = coins })
+		end
+		data.coins += refund
+		PlayerData.updateLeaderstats(player)
+		push(player)
+		return true, results
+	end
+
+	remotes.GetChairShop.OnServerInvoke = function(player)
+		local offers, secondsLeft = Chairs.hourlyShop(os.time())
+		local data = PlayerData.get(player)
+		for _, offer in ipairs(offers) do
+			offer.owned = data ~= nil and data.owned[offer.id] == true
+			offer.rarity = Chairs.BY_ID[offer.id].rarity
+		end
+		return {
+			offers = offers,
+			secondsLeft = secondsLeft,
+			odds = Chairs.odds(),
+			spinCost = Chairs.SPIN_COST,
+			spin10Cost = Chairs.SPIN10_COST,
+			pityEpic = Chairs.PITY_EPIC,
+			pityLegendary = Chairs.PITY_LEGENDARY,
+		}
+	end
+
+	remotes.BuyChair.OnServerInvoke = function(player, itemId)
+		local data = PlayerData.get(player)
+		if not data then
+			return false, "invalid"
+		end
+		local offers = Chairs.hourlyShop(os.time())
+		local offer
+		for _, o in ipairs(offers) do
+			if o.id == itemId then
+				offer = o
+			end
+		end
+		if not offer then
+			return false, "expired"
+		end
+		if data.owned[itemId] then
+			return false, "owned"
+		end
+		if data.coins < offer.price then
+			return false, "noCoins"
+		end
+		data.coins -= offer.price
+		data.owned[itemId] = true
+		data.equipped.chair = itemId
+		PlayerData.updateLeaderstats(player)
+		onChairChanged(player)
+		push(player)
+		return true
+	end
 
 	PlayerData.changed.Event:Connect(push)
 

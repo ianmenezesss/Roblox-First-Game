@@ -15,6 +15,7 @@ local boards = {
 	wins = SafeDataStore.getOrdered("MenteRara_Wins_v1"),
 	bestStreak = SafeDataStore.getOrdered("MenteRara_Streak_v1"),
 	bestScore = SafeDataStore.getOrdered("MenteRara_Score_v1"),
+	rp = SafeDataStore.getOrdered("NinguemDisse_RP_S" .. Config.RANKED.SEASON),
 }
 
 local cache = {} -- [userId] = data
@@ -33,6 +34,19 @@ local function defaultData()
 		lastChest = 0, -- os.time() do último baú
 		dailyKey = "", -- data (UTC) da última pergunta diária respondida
 		themes = { "general" }, -- temas preferidos (votam quando a partida começa)
+		-- ranqueada
+		rp = Config.RANKED.START_RP,
+		rankedSeason = Config.RANKED.SEASON,
+		rankedMatches = 0, -- partidas ranqueadas nesta temporada
+		rankedWins = 0,
+		rankedStreak = 0,
+		rankedBestRp = 0,
+		rankedPending = 0, -- penalidade guardada se sair no meio de uma ranqueada
+		-- cadeiras
+		pity = { sinceEpic = 0, sinceLegendary = 0 },
+		-- parkour
+		parkourCheckpoint = 0,
+		parkourRewardDay = "",
 	}
 end
 
@@ -59,6 +73,21 @@ function PlayerData.load(player)
 		end
 	end
 	data._loaded = ok -- se falhou, não salva por cima de dados bons
+	-- nova temporada: zera a ranqueada
+	if data.rankedSeason ~= Config.RANKED.SEASON then
+		data.rankedSeason = Config.RANKED.SEASON
+		data.rp = Config.RANKED.START_RP
+		data.rankedMatches = 0
+		data.rankedWins = 0
+		data.rankedStreak = 0
+		data.rankedPending = 0
+	end
+	-- saiu no meio de uma ranqueada da última vez: aplica a penalidade agora
+	if (data.rankedPending or 0) > 0 then
+		data.rp = math.max(0, data.rp - data.rankedPending)
+		data.rankedStreak = 0
+		data.rankedPending = 0
+	end
 	cache[player.UserId] = data
 	PlayerData.updateLeaderstats(player)
 	return data

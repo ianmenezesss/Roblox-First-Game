@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Bots = require(script.Parent.Bots)
 local Match = require(script.Parent.Match)
+local ChairFx = require(script.Parent.ChairFx)
 
 local Tables = {}
 
@@ -39,14 +40,7 @@ local function playerOnSeat(seat)
 end
 
 local function paintSeat(seat, player)
-	local item = player and deps.chairOf(player)
-	if item then
-		seat.Color = Color3.fromRGB(item.color[1], item.color[2], item.color[3])
-		seat.Material = item.material and Enum.Material[item.material] or Enum.Material.SmoothPlastic
-	else
-		seat.Color = seat:GetAttribute("DefaultColor") or seat.Color
-		seat.Material = Enum.Material.SmoothPlastic
-	end
+	ChairFx.paint(seat, player and deps.chairOf(player) or nil)
 end
 
 local function occupants(state)
@@ -244,6 +238,9 @@ local function onSeatChanged(state, seat)
 		end
 	end
 	if player then
+		if deps.onSeated then
+			deps.onSeated(player)
+		end
 		state.occupants[seat] = player
 		paintSeat(seat, player)
 		deps.send(player, "seated", { mode = state.modeId })
@@ -271,7 +268,8 @@ function Tables.init(folder, dependencies)
 	for _, model in ipairs(folder:GetChildren()) do
 		local modeId = model:GetAttribute("Mode")
 		local mode = Config.MODES[modeId]
-		if mode then
+		-- mesas da Arena Ranqueada são controladas pelo RankedService
+		if mode and not model:GetAttribute("Ranked") and not mode.rankedQueue then
 			local state = {
 				model = model,
 				modeId = modeId,

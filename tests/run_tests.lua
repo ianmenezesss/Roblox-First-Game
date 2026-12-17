@@ -101,5 +101,55 @@ for _, t in ipairs(bank.themes) do
 	check(q.theme == t.id, "seletor de tema " .. t.id)
 end
 
+-- 5. Ranqueada
+local Ranked = require("Ranked")
+check(Ranked.tierFor(0).id == "bronze" and Ranked.tierFor(0).division == "III", "0 RP = Bronze III")
+check(Ranked.tierFor(299).division == "I", "299 = Bronze I")
+check(Ranked.tierFor(300).id == "silver", "300 = Prata")
+check(Ranked.tierFor(5000).id == "legend", "5000 = Lenda")
+local d = Ranked.computeDeltas({
+	{ id = "a", rp = 500, place = 1, matchesThisSeason = 10, streak = 2 },
+	{ id = "b", rp = 500, place = 2, matchesThisSeason = 10, streak = 0 },
+})
+check(d.a.delta == 20 + 8 and d.b.delta == -20, "1v1 igual: +28 (com sequência) / -20, obteve " .. d.a.delta .. "/" .. d.b.delta)
+local d0 = Ranked.computeDeltas({
+	{ id = "a", rp = 0, place = 2, matchesThisSeason = 0 },
+	{ id = "b", rp = 0, place = 1, matchesThisSeason = 0 },
+})
+check(d0.a.delta == 0, "não fica negativo")
+local pl = Ranked.placements({ { id = "x", score = 50 }, { id = "y", score = 80 }, { id = "z", score = 80 }, { id = "w", score = 999, left = true } })
+check(pl.y == 1 and pl.z == 1 and pl.x == 3 and pl.w == 4, "colocações com empate e desistência")
+local d4 = Ranked.computeDeltas({
+	{ id = "1", rp = 800, place = 1, matchesThisSeason = 9 }, { id = "2", rp = 800, place = 2, matchesThisSeason = 9 },
+	{ id = "3", rp = 800, place = 3, matchesThisSeason = 9 }, { id = "4", rp = 800, place = 4, matchesThisSeason = 9 },
+})
+check(d4["1"].delta > d4["2"].delta and d4["2"].delta > d4["3"].delta and d4["3"].delta > d4["4"].delta, "mesa de 4 ordenada")
+
+-- 6. Cadeiras
+local Chairs = require("Chairs")
+local sum = 0
+for _, o in ipairs(Chairs.odds()) do sum = sum + o.chance end
+check(sum == 100, "chances somam 100%")
+local seed = 1
+local function nn() seed = (seed * 16807) % 2147483647; return seed / 2147483647 end
+local function ri(a, b) return a + math.floor(nn() * (b - a + 1)) end
+local pity, counts, maxGapEpic, gap = {}, {}, 0, 0
+for i = 1, 20000 do
+	local item = Chairs.roll(pity, nn, ri)
+	counts[item.rarity] = (counts[item.rarity] or 0) + 1
+	local order = Chairs.RARITY_BY_ID[item.rarity].order
+	if order >= 3 then gap = 0 else gap = gap + 1 end
+	if gap > maxGapEpic then maxGapEpic = gap end
+end
+check(maxGapEpic <= Chairs.PITY_EPIC - 1, "pity de Épico funciona (maior sequência sem: " .. maxGapEpic .. ")")
+print(("Máquina (20 mil tiragens): comum %d, raro %d, épico %d, lendário %d, mítico %d"):format(counts.common or 0, counts.rare or 0, counts.epic or 0, counts.legendary or 0, counts.mythic or 0))
+local offers, left = Chairs.hourlyShop(1765990800 + 100)
+local offers2 = Chairs.hourlyShop(1765990800 + 200)
+check(#offers == 4 and offers[1].id == offers2[1].id and left == 3500, "loja da hora estável dentro da hora")
+local offers3 = Chairs.hourlyShop(1765990800 + 3700)
+local changed = false
+for i = 1, 4 do if offers3[i].id ~= offers[i].id then changed = true end end
+print("Loja desta hora: " .. offers[1].id .. ", " .. offers[2].id .. ", " .. offers[3].id .. ", " .. offers[4].id .. (changed and " (muda na próxima hora)" or " (igual na próxima hora)"))
+
 print(failures == 0 and "TODOS OS TESTES PASSARAM" or (failures .. " falha(s)"))
 return failures

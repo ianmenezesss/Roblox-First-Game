@@ -67,13 +67,45 @@ Config.MODES = {
 	battle = { id = "battle", rounds = 0, teams = 8, teamSize = 1, elimination = true, finalRounds = 3 },
 	-- Treino contra bots (1 jogador + bots).
 	practice = { id = "practice", rounds = 5, teams = 4, teamSize = 1, bots = true },
+	-- Ranqueadas (só na Arena Ranqueada, sem bots, valem pontos de ranque)
+	ranked1 = { id = "ranked1", rounds = 7, teams = 2, teamSize = 1, ranked = true, rankedQueue = true },
+	ranked4 = { id = "ranked4", rounds = 7, teams = 4, teamSize = 1, ranked = true, rankedQueue = true },
 }
 
 -- Ordem em que os modos aparecem no menu.
 Config.MODE_ORDER = {
 	"duel", "duo", "trio", "squad",
 	"table3", "table4", "table5", "table6", "table7", "table8",
-	"battle", "practice",
+	"battle", "practice", "ranked1", "ranked4",
+}
+
+-- RANQUEADA
+Config.RANKED = {
+	SEASON = 1,
+	START_RP = 0,
+	K = 40, -- quanto um resultado mexe nos pontos
+	PLACEMENT_MATCHES = 5, -- primeiras partidas da temporada valem 1,5x
+	PLACEMENT_MULTIPLIER = 1.5,
+	STREAK_BONUS = 4, -- +4 por vitória seguida
+	STREAK_BONUS_MAX = 16,
+	MIN_WIN_GAIN = 8, -- vencer sempre dá pelo menos isso
+	MAX_LOSS = 30,
+	-- matchmaking: diferença de pontos aceita cresce com o tempo na fila
+	MATCH_RANGE_START = 150,
+	MATCH_RANGE_GROWTH = 25, -- por segundo
+	-- divisões: a partir de quantos pontos
+	TIERS = {
+		{ id = "bronze", min = 0, icon = "🥉", color = { 205, 127, 50 } },
+		{ id = "silver", min = 300, icon = "🥈", color = { 200, 210, 225 } },
+		{ id = "gold", min = 700, icon = "🥇", color = { 255, 200, 40 } },
+		{ id = "platinum", min = 1200, icon = "💠", color = { 90, 230, 210 } },
+		{ id = "diamond", min = 1800, icon = "💎", color = { 110, 170, 255 } },
+		{ id = "master", min = 2500, icon = "🔮", color = { 190, 90, 255 } },
+		{ id = "legend", min = 3300, icon = "👑", color = { 255, 80, 120 } },
+	},
+	DIVISIONS = 3, -- cada divisão (menos Lenda) tem III, II e I
+	WIN_COINS = 40,
+	PLAY_COINS = 15,
 }
 
 -- Quantas perguntas recentes cada servidor evita repetir.

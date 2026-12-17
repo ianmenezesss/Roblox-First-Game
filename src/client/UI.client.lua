@@ -8,10 +8,12 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Ranked = require(ReplicatedStorage.Shared:WaitForChild("Ranked"))
 local RemotesFolder = ReplicatedStorage:WaitForChild("Remotes")
 local Remotes = {}
 for _, name in ipairs({ "GetLobbyData", "SetLanguage", "SubmitAnswer", "MatchEvent", "GetProfile", "ProfileChanged",
-	"BuyItem", "EquipItem", "ClaimChest", "GetDaily", "AnswerDaily", "SetThemes" }) do
+	"BuyItem", "EquipItem", "ClaimChest", "GetDaily", "AnswerDaily", "SetThemes",
+	"JoinRanked", "LeaveRanked", "GetRankedInfo", "SpinGacha", "GetChairShop", "BuyChair", "Teleport" }) do
 	Remotes[name] = RemotesFolder:WaitForChild(name)
 end
 
@@ -35,6 +37,15 @@ local currentMode = nil
 local TIER_COLORS = {}
 for _, t in ipairs(Config.TIERS) do
 	TIER_COLORS[t.name] = Color3.fromRGB(t.color[1], t.color[2], t.color[3])
+end
+
+local RARITY = {} -- [id] = { color, chance, order }
+for i, r in ipairs(lobby.rarities or {}) do
+	RARITY[r.id] = { color = Color3.fromRGB(r.color[1], r.color[2], r.color[3]), chance = r.chance, order = i, refund = r.refund }
+end
+local ITEM_BY_ID = {}
+for _, item in ipairs(lobby.items) do
+	ITEM_BY_ID[item.id] = item
 end
 
 local C = {
@@ -137,47 +148,102 @@ end
 local gui = make("ScreenGui", { Name = "NinguemDisseHUD", ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = player:WaitForChild("PlayerGui") })
 
 ---------------------------------------------------------------------------
--- HUD fixa
+-- HUD fixa (estilo neon: cartão de perfil no canto, grade de botões à esquerda)
 ---------------------------------------------------------------------------
-local coinPill = make("Frame", { Size = UDim2.fromOffset(240, 54), Position = UDim2.new(0.5, 0, 0, 14), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = C.blue, Parent = gui },
-	{ corner(27), stroke(Color3.fromRGB(10, 20, 60), 3) })
-label({ Size = UDim2.fromOffset(54, 54), Text = "🪙", MaxText = 40, Parent = coinPill })
-local coinLabel = label({ Size = UDim2.new(1, -64, 1, 0), Position = UDim2.fromOffset(58, 0), TextXAlignment = Enum.TextXAlignment.Left, MaxText = 34, Text = "0", Parent = coinPill })
+local function gradient(a, b, rotation)
+	return make("UIGradient", { Color = ColorSequence.new(a, b), Rotation = rotation or 90 })
+end
 
-local hintLabel = label({ Size = UDim2.fromOffset(520, 30), Position = UDim2.new(0.5, 0, 0, 74), AnchorPoint = Vector2.new(0.5, 0), MaxText = 22,
+-- cartão de perfil (canto superior esquerdo): foto, nome, divisão e barra de pontos
+local profileCard = make("Frame", { Size = UDim2.fromOffset(300, 92), Position = UDim2.fromOffset(14, 14), BackgroundColor3 = C.bg, BackgroundTransparency = 0.1, Parent = gui },
+	{ corner(18), stroke(Color3.fromRGB(0, 220, 255), 2), gradient(Color3.fromRGB(30, 34, 70), Color3.fromRGB(16, 16, 34), 0) })
+local avatar = make("ImageLabel", { Size = UDim2.fromOffset(72, 72), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = C.panel, Parent = profileCard }, { corner(36), stroke(C.accent, 2) })
+task.spawn(function()
+	local ok, image = pcall(function()
+		return Players:GetUserThumbnailAsync(player.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
+	end)
+	if ok then
+		avatar.Image = image
+	end
+end)
+label({ Size = UDim2.new(1, -96, 0, 26), Position = UDim2.fromOffset(92, 8), Text = player.DisplayName, TextXAlignment = Enum.TextXAlignment.Left, MaxText = 22, Parent = profileCard })
+local rankLabel = label({ Size = UDim2.new(1, -96, 0, 24), Position = UDim2.fromOffset(92, 36), TextXAlignment = Enum.TextXAlignment.Left, MaxText = 20, Parent = profileCard })
+local rpBack = make("Frame", { Size = UDim2.new(1, -104, 0, 12), Position = UDim2.fromOffset(92, 66), BackgroundColor3 = Color3.fromRGB(10, 10, 20), Parent = profileCard }, { corner(6) })
+local rpBar = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.accent, Parent = rpBack }, { corner(6) })
+local rpText = label({ Size = UDim2.new(1, 0, 0, 14), Position = UDim2.fromOffset(0, -15), TextXAlignment = Enum.TextXAlignment.Right, MaxText = 12, TextColor3 = C.muted, Font = Enum.Font.GothamBold, Parent = rpBack })
+
+-- moedas (topo, centro)
+local coinPill = make("Frame", { Size = UDim2.fromOffset(240, 54), Position = UDim2.new(0.5, 0, 0, 14), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.new(1, 1, 1), Parent = gui },
+	{ corner(27), stroke(Color3.fromRGB(255, 230, 120), 2), gradient(Color3.fromRGB(255, 170, 0), Color3.fromRGB(200, 90, 0)) })
+label({ Size = UDim2.fromOffset(54, 54), Text = "🪙", MaxText = 40, Parent = coinPill })
+local coinLabel = label({ Size = UDim2.new(1, -64, 1, 0), Position = UDim2.fromOffset(58, 0), TextXAlignment = Enum.TextXAlignment.Left, MaxText = 34, Text = "0", TextStrokeTransparency = 0.4, Parent = coinPill })
+
+local hintLabel = label({ Size = UDim2.fromOffset(620, 30), Position = UDim2.new(0.5, 0, 1, -20), AnchorPoint = Vector2.new(0.5, 1), MaxText = 22,
 	TextStrokeTransparency = 0.3, Text = "", Parent = gui })
 
--- coluna da direita
+-- fila ranqueada (aparece embaixo das moedas)
+local queueBar = make("Frame", { Size = UDim2.fromOffset(380, 48), Position = UDim2.new(0.5, 0, 0, 76), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.new(1, 1, 1), Visible = false, Parent = gui },
+	{ corner(24), stroke(Color3.fromRGB(255, 120, 120), 2), gradient(Color3.fromRGB(200, 30, 60), Color3.fromRGB(110, 10, 40), 0) })
+local queueLabel = label({ Size = UDim2.new(1, -130, 1, 0), Position = UDim2.fromOffset(16, 0), TextXAlignment = Enum.TextXAlignment.Left, MaxText = 20, Parent = queueBar })
+local queueLeave = button({ Size = UDim2.fromOffset(110, 36), Position = UDim2.new(1, -116, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = C.bg, MaxText = 16, Parent = queueBar })
+
+-- grade de botões (esquerda)
+local leftGrid = make("Frame", { Size = UDim2.fromOffset(200, 520), Position = UDim2.new(0, 14, 0, 120), BackgroundTransparency = 1, Parent = gui },
+	{ make("UIGridLayout", { CellSize = UDim2.fromOffset(94, 94), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }) })
+
+local function gridButton(order, icon, colorA, colorB)
+	local b = make("TextButton", { LayoutOrder = order, BackgroundColor3 = Color3.new(1, 1, 1), Text = "", AutoButtonColor = true, Parent = leftGrid },
+		{ corner(20), stroke(Color3.fromRGB(255, 255, 255), 2), gradient(colorA, colorB) })
+	label({ Size = UDim2.new(1, 0, 0.58, 0), Position = UDim2.fromScale(0, 0.04), Text = icon, MaxText = 40, Parent = b })
+	local caption = label({ Name = "Caption", Size = UDim2.new(1, -8, 0.34, 0), Position = UDim2.new(0, 4, 0.62, 0), MaxText = 15, TextStrokeTransparency = 0.3, Parent = b })
+	b.MouseEnter:Connect(function()
+		TweenService:Create(b, TweenInfo.new(0.12), { Rotation = -4 }):Play()
+	end)
+	b.MouseLeave:Connect(function()
+		TweenService:Create(b, TweenInfo.new(0.12), { Rotation = 0 }):Play()
+	end)
+	return b, caption
+end
+local rankedButton, rankedCaption = gridButton(1, "⚔️", Color3.fromRGB(255, 70, 90), Color3.fromRGB(150, 10, 50))
+local areasButton, areasCaption = gridButton(2, "🗺️", Color3.fromRGB(60, 210, 255), Color3.fromRGB(20, 90, 200))
+local gachaButton, gachaCaption = gridButton(3, "🎰", Color3.fromRGB(200, 90, 255), Color3.fromRGB(90, 20, 180))
+local chairShopButton, chairShopCaption = gridButton(4, "⏰", Color3.fromRGB(255, 200, 60), Color3.fromRGB(220, 100, 0))
+local shopButton, shopCaption = gridButton(5, "🛒", Color3.fromRGB(255, 120, 180), Color3.fromRGB(190, 40, 120))
+local invButton, invCaption = gridButton(6, "🎒", Color3.fromRGB(120, 230, 140), Color3.fromRGB(20, 140, 80))
+local statsButton, statsCaption = gridButton(7, "📊", Color3.fromRGB(110, 160, 255), Color3.fromRGB(40, 60, 190))
+local settingsButton, settingsCaption = gridButton(8, "⚙️", Color3.fromRGB(150, 160, 190), Color3.fromRGB(60, 66, 100))
+
+-- o botão da ranqueada pulsa para chamar atenção
+task.spawn(function()
+	local s = rankedButton:FindFirstChildOfClass("UIStroke")
+	while true do
+		TweenService:Create(s, TweenInfo.new(0.8), { Color = Color3.fromRGB(255, 230, 0), Thickness = 4 }):Play()
+		task.wait(0.8)
+		TweenService:Create(s, TweenInfo.new(0.8), { Color = Color3.fromRGB(255, 255, 255), Thickness = 2 }):Play()
+		task.wait(0.8)
+	end
+end)
+
+-- coluna da direita (diária, baú, temas)
 local rightCol = make("Frame", { Size = UDim2.fromOffset(230, 230), Position = UDim2.new(1, -14, 0, 70), AnchorPoint = Vector2.new(1, 0), BackgroundTransparency = 1, Parent = gui },
 	{ make("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }) })
-local dailyButton = button({ LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 64), BackgroundColor3 = C.purple, MaxText = 20, Parent = rightCol })
-stroke(Color3.fromRGB(60, 20, 110), 3).Parent = dailyButton
-local chestButton = button({ LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 64), BackgroundColor3 = Color3.fromRGB(230, 150, 30), MaxText = 20, Parent = rightCol })
-stroke(Color3.fromRGB(120, 70, 10), 3).Parent = chestButton
-local themesButton = button({ LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 54), BackgroundColor3 = Color3.fromRGB(40, 150, 140), MaxText = 20, Parent = rightCol })
-stroke(Color3.fromRGB(10, 70, 60), 3).Parent = themesButton
-
--- barra de baixo
-local bottomBar = make("Frame", { Size = UDim2.fromOffset(520, 96), Position = UDim2.new(0.5, 0, 1, -14), AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Parent = gui },
-	{ make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 12) }) })
-
-local function bigButton(icon, color)
-	local b = make("TextButton", { Size = UDim2.fromOffset(118, 96), BackgroundColor3 = color, Text = "", AutoButtonColor = true, Parent = bottomBar },
-		{ corner(18), stroke(Color3.new(0, 0, 0), 3) })
-	label({ Size = UDim2.new(1, 0, 0.6, 0), Text = icon, MaxText = 44, Parent = b })
-	local l = label({ Name = "Caption", Size = UDim2.new(1, -6, 0.36, 0), Position = UDim2.new(0, 3, 0.62, 0), MaxText = 18, TextStrokeTransparency = 0.4, Parent = b })
-	return b, l
+local function sideButton(order, height, a, b)
+	local btn = button({ LayoutOrder = order, Size = UDim2.new(1, 0, 0, height), BackgroundColor3 = Color3.new(1, 1, 1), MaxText = 20, TextStrokeTransparency = 0.4, Parent = rightCol })
+	stroke(Color3.new(1, 1, 1), 2).Parent = btn
+	gradient(a, b).Parent = btn
+	return btn
 end
-local shopButton, shopCaption = bigButton("🛒", Color3.fromRGB(230, 70, 70))
-local invButton, invCaption = bigButton("🎒", Color3.fromRGB(240, 140, 40))
-local statsButton, statsCaption = bigButton("📊", Color3.fromRGB(60, 150, 240))
-local settingsButton, settingsCaption = bigButton("⚙️", Color3.fromRGB(90, 100, 130))
+local dailyButton = sideButton(1, 64, Color3.fromRGB(170, 100, 255), Color3.fromRGB(80, 30, 170))
+local chestButton = sideButton(2, 64, Color3.fromRGB(255, 190, 60), Color3.fromRGB(210, 110, 10))
+local themesButton = sideButton(3, 54, Color3.fromRGB(60, 220, 190), Color3.fromRGB(10, 120, 110))
+local bottomBar = leftGrid -- escondida durante a partida
 
 ---------------------------------------------------------------------------
 -- Janela central (uma por vez)
 ---------------------------------------------------------------------------
-local modal = make("Frame", { Size = UDim2.fromScale(0.5, 0.66), Position = UDim2.fromScale(0.5, 0.48), AnchorPoint = Vector2.new(0.5, 0.5),
-	BackgroundColor3 = C.bg, Visible = false, ZIndex = 20, Parent = gui }, { corner(18), stroke(C.accent, 3),
+local modal = make("Frame", { Size = UDim2.fromScale(0.58, 0.72), Position = UDim2.fromScale(0.53, 0.5), AnchorPoint = Vector2.new(0.5, 0.5),
+	BackgroundColor3 = Color3.new(1, 1, 1), Visible = false, ZIndex = 20, Parent = gui }, { corner(22), stroke(Color3.fromRGB(0, 220, 255), 3),
+	gradient(Color3.fromRGB(34, 30, 72), Color3.fromRGB(14, 14, 30)),
 	make("UIPadding", { PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 12), PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }) })
 local modalTitle = label({ Size = UDim2.new(1, -50, 0, 40), TextColor3 = C.accent, MaxText = 32, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 21, Parent = modal })
 local closeButton = button({ Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -40, 0, 0), Text = "✕", BackgroundColor3 = C.bad, ZIndex = 21, Parent = modal })
@@ -210,6 +276,7 @@ local banner = label({ Size = UDim2.fromScale(0.6, 0.16), Position = UDim2.fromS
 corner(18).Parent = banner
 
 local function showBanner(text, seconds)
+	banner.TextColor3 = C.accent
 	banner.Text = text
 	banner.Visible = true
 	task.delay(seconds or 2.5, function()
@@ -226,6 +293,9 @@ local function itemCard(parent, item, order, mode)
 	local owned = profile.owned[item.id]
 	local equipped = profile.equipped[item.slot] == item.id
 	local card = make("Frame", { LayoutOrder = order, BackgroundColor3 = C.panel, ZIndex = 21, Parent = parent }, { corner(12) })
+	if item.rarity and RARITY[item.rarity] then
+		stroke(RARITY[item.rarity].color, 3).Parent = card
+	end
 	local preview = item.icon or (item.slot == "title" and "🏷️" or "🪑")
 	local swatch = make("Frame", { Size = UDim2.fromOffset(46, 46), Position = UDim2.fromOffset(8, 8), ZIndex = 22,
 		BackgroundColor3 = item.color and Color3.fromRGB(item.color[1], item.color[2], item.color[3]) or C.bg, Parent = card }, { corner(10) })
@@ -238,16 +308,19 @@ local function itemCard(parent, item, order, mode)
 	elseif owned then
 		action.Text = t("equip")
 		action.BackgroundColor3 = C.selected
-	else
+	elseif item.price then
 		action.Text = "🪙 " .. formatCoins(item.price)
 		action.BackgroundColor3 = profile.coins >= item.price and C.good or C.muted
+	else
+		action.Text = "🔒"
+		action.BackgroundColor3 = C.muted
 	end
 	action.Activated:Connect(function()
 		if equipped and mode == "inventory" then
 			Remotes.EquipItem:InvokeServer(item.slot, nil)
 		elseif owned then
 			Remotes.EquipItem:InvokeServer(item.slot, item.id)
-		else
+		elseif item.price then
 			local ok, reason = Remotes.BuyItem:InvokeServer(item.id)
 			if not ok and reason == "noCoins" then
 				showBanner(t("noCoins"), 1.5)
@@ -258,11 +331,12 @@ end
 
 local openShop, openInventory
 
-local function slotTabs(body, current, onPick)
+local function slotTabs(body, current, onPick, slots)
+	slots = slots or { "title", "chair", "badge" }
 	local tabs = make("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, ZIndex = 21, Parent = body },
 		{ make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8) }) })
-	for _, slot in ipairs({ "title", "chair", "badge" }) do
-		local b = button({ Size = UDim2.new(1 / 3, -6, 1, 0), Text = t("slot_" .. slot), MaxText = 18, ZIndex = 21,
+	for _, slot in ipairs(slots) do
+		local b = button({ Size = UDim2.new(1 / #slots, -6, 1, 0), Text = t("slot_" .. slot), MaxText = 18, ZIndex = 21,
 			BackgroundColor3 = slot == current and C.selected or C.panel, Parent = tabs })
 		b.Activated:Connect(function()
 			onPick(slot)
@@ -277,14 +351,14 @@ local openPanel = nil -- nome da janela aberta (para redesenhar quando o perfil 
 
 openShop = function()
 	openPanel = "shop"
-	local body = openModal("🛒 " .. t("shop"))
+	local body = openModal("🛒 " .. t("style"))
 	local area = slotTabs(body, shopSlot, function(slot)
 		shopSlot = slot
 		openShop()
-	end)
+	end, { "title", "badge" })
 	local grid = scrollGrid(area, 110, 3)
 	for i, item in ipairs(lobby.items) do
-		if item.slot == shopSlot then
+		if item.slot == shopSlot and item.price then
 			itemCard(grid, item, i, "shop")
 		end
 	end
@@ -434,6 +508,319 @@ local function openDaily()
 	end)
 end
 
+---------------------------------------------------------------------------
+-- Ranqueada, Áreas, Máquina de Cadeiras e Loja da Hora
+---------------------------------------------------------------------------
+local function tierColor(tier)
+	return Color3.fromRGB(tier.color[1], tier.color[2], tier.color[3])
+end
+
+local function tierText(rp)
+	local tier = Ranked.tierFor(rp)
+	return tier.icon .. " " .. t("rank_" .. tier.id) .. (tier.division ~= "" and (" " .. tier.division) or ""), tier
+end
+
+local function updateRankCard()
+	local text, tier = tierText(profile.rp or 0)
+	rankLabel.Text = text
+	rankLabel.TextColor3 = tierColor(tier)
+	rpBar.BackgroundColor3 = tierColor(tier)
+	TweenService:Create(rpBar, TweenInfo.new(0.4), { Size = UDim2.fromScale(math.clamp(tier.progress or 0, 0, 1), 1) }):Play()
+	rpText.Text = t("ranked_rp", profile.rp or 0)
+end
+
+local function panelBox(parent, props)
+	props.BackgroundColor3 = props.BackgroundColor3 or Color3.fromRGB(28, 28, 58)
+	props.ZIndex = props.ZIndex or 21
+	props.Parent = parent
+	return make("Frame", props, { corner(14), stroke(Color3.fromRGB(80, 90, 160), 1) })
+end
+
+local function openRanked()
+	openPanel = "ranked"
+	local body = openModal("⚔️ " .. t("ranked"))
+	local info = Remotes.GetRankedInfo:InvokeServer()
+	local text, tier = tierText(info.rp)
+
+	-- lado esquerdo: sua divisão e botões de fila
+	local left = panelBox(body, { Size = UDim2.new(0.5, -6, 1, 0) })
+	make("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), Parent = left })
+	label({ Size = UDim2.new(1, 0, 0, 22), Text = t("ranked_season", info.season), TextColor3 = C.muted, MaxText = 18, ZIndex = 22, Parent = left })
+	label({ Size = UDim2.new(1, 0, 0, 64), Position = UDim2.fromOffset(0, 22), Text = tier.icon, MaxText = 60, ZIndex = 22, Parent = left })
+	label({ Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 86), Text = text:gsub("^%S+ ", ""), TextColor3 = tierColor(tier), MaxText = 30, ZIndex = 22, Parent = left })
+	local back = make("Frame", { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 126), BackgroundColor3 = Color3.fromRGB(10, 10, 20), ZIndex = 22, Parent = left }, { corner(8) })
+	make("Frame", { Size = UDim2.fromScale(math.clamp(tier.progress or 0, 0, 1), 1), BackgroundColor3 = tierColor(tier), ZIndex = 23, Parent = back }, { corner(8) })
+	label({ Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 144), Text = t("ranked_rp", info.rp), MaxText = 18, ZIndex = 22, Parent = left })
+	local lines = {
+		t("ranked_wins", info.wins) .. "   " .. t("ranked_matches", info.matches),
+		t("ranked_streak", info.streak) .. "   " .. t("ranked_best", info.best),
+	}
+	if info.placementLeft > 0 then
+		table.insert(lines, "🎯 " .. t("ranked_placement", info.placementLeft))
+	end
+	label({ Size = UDim2.new(1, 0, 0, 22 * #lines), Position = UDim2.fromOffset(0, 168), Text = table.concat(lines, "\n"), Font = Enum.Font.GothamBold,
+		TextColor3 = C.text, MaxText = 15, ZIndex = 22, Parent = left })
+
+	local play1 = button({ Size = UDim2.new(1, 0, 0, 50), Position = UDim2.new(0, 0, 1, -170), Text = "⚔️ " .. t("ranked_play1") .. " (" .. (info.queueSizes.ranked1 or 0) .. ")",
+		BackgroundColor3 = Color3.fromRGB(220, 50, 70), ZIndex = 22, Parent = left })
+	local play4 = button({ Size = UDim2.new(1, 0, 0, 50), Position = UDim2.new(0, 0, 1, -112), Text = "👑 " .. t("ranked_play4") .. " (" .. (info.queueSizes.ranked4 or 0) .. ")",
+		BackgroundColor3 = Color3.fromRGB(150, 60, 220), ZIndex = 22, Parent = left })
+	label({ Size = UDim2.new(1, 0, 0, 50), Position = UDim2.new(0, 0, 1, -56), Text = t("ranked_how"), TextColor3 = C.muted, Font = Enum.Font.GothamBold, MaxText = 14, ZIndex = 22, Parent = left })
+	play1.Activated:Connect(function()
+		Remotes.JoinRanked:FireServer("ranked1")
+		closeModal()
+	end)
+	play4.Activated:Connect(function()
+		Remotes.JoinRanked:FireServer("ranked4")
+		closeModal()
+	end)
+
+	-- lado direito: top global
+	local right = panelBox(body, { Size = UDim2.new(0.5, -6, 1, 0), Position = UDim2.new(0.5, 6, 0, 0) })
+	label({ Size = UDim2.new(1, 0, 0, 34), Text = "🏆 " .. t("ranked_top"), TextColor3 = C.accent, MaxText = 24, ZIndex = 22, Parent = right })
+	local list = make("ScrollingFrame", { Size = UDim2.new(1, -12, 1, -42), Position = UDim2.fromOffset(6, 38), BackgroundTransparency = 1, ScrollBarThickness = 6,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 22, Parent = right }, { make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }) })
+	if #info.top == 0 then
+		label({ Size = UDim2.new(1, 0, 0, 30), Text = "...", ZIndex = 23, Parent = list })
+	end
+	local medals = { "🥇", "🥈", "🥉" }
+	for _, row in ipairs(info.top) do
+		local rowTier = Ranked.tierFor(row.rp)
+		local f = make("Frame", { LayoutOrder = row.rank, Size = UDim2.new(1, -6, 0, 32), BackgroundColor3 = row.isYou and C.blue or Color3.fromRGB(40, 40, 80), ZIndex = 23, Parent = list }, { corner(8) })
+		label({ Size = UDim2.new(0.7, 0, 1, 0), Position = UDim2.fromOffset(8, 0), TextXAlignment = Enum.TextXAlignment.Left, MaxText = 16, ZIndex = 24, Font = Enum.Font.GothamBold,
+			Text = (medals[row.rank] or ("#" .. row.rank)) .. " " .. row.name, Parent = f })
+		label({ Size = UDim2.new(0.3, -12, 1, 0), Position = UDim2.fromScale(0.7, 0), TextXAlignment = Enum.TextXAlignment.Right, MaxText = 16, ZIndex = 24,
+			Text = rowTier.icon .. " " .. row.rp, TextColor3 = tierColor(rowTier), Parent = f })
+	end
+end
+
+local AREAS = {
+	{ id = "hub", icon = "🏠", a = Color3.fromRGB(60, 210, 255), b = Color3.fromRGB(20, 90, 200) },
+	{ id = "tables", icon = "🪑", a = Color3.fromRGB(120, 230, 140), b = Color3.fromRGB(20, 140, 80) },
+	{ id = "ranked", icon = "⚔️", a = Color3.fromRGB(255, 70, 90), b = Color3.fromRGB(150, 10, 50) },
+	{ id = "parkour", icon = "🧗", a = Color3.fromRGB(255, 200, 60), b = Color3.fromRGB(220, 100, 0) },
+}
+
+local function openAreas()
+	openPanel = "areas"
+	local body = openModal("🗺️ " .. t("areas"))
+	local grid = scrollGrid(body, 150, 2)
+	for i, area in ipairs(AREAS) do
+		local b = make("TextButton", { LayoutOrder = i, BackgroundColor3 = Color3.new(1, 1, 1), Text = "", ZIndex = 22, Parent = grid },
+			{ corner(18), stroke(Color3.new(1, 1, 1), 2), gradient(area.a, area.b) })
+		label({ Size = UDim2.new(1, 0, 0.6, 0), Text = area.icon, MaxText = 60, ZIndex = 23, Parent = b })
+		label({ Size = UDim2.new(1, -10, 0.36, 0), Position = UDim2.new(0, 5, 0.6, 0), Text = t("area_" .. area.id), MaxText = 26, TextStrokeTransparency = 0.3, ZIndex = 23, Parent = b })
+		b.Activated:Connect(function()
+			local ok, reason = Remotes.Teleport:InvokeServer(area.id)
+			if ok then
+				closeModal()
+			elseif reason == "inMatch" then
+				showBanner(t("ranked_inMatch"), 1.5)
+			end
+		end)
+	end
+end
+
+-- Cartão de uma cadeira (usado na máquina e na loja da hora)
+local function chairCard(parent, itemId, order, extra)
+	local item = ITEM_BY_ID[itemId]
+	local rarity = RARITY[item.rarity]
+	local card = make("Frame", { LayoutOrder = order, BackgroundColor3 = Color3.fromRGB(26, 26, 52), ZIndex = 22, Parent = parent }, { corner(14), stroke(rarity.color, 3) })
+	local swatch = make("Frame", { Size = UDim2.new(1, -16, 0, 56), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = Color3.fromRGB(item.color[1], item.color[2], item.color[3]), ZIndex = 23, Parent = card },
+		{ corner(10) })
+	label({ Size = UDim2.fromScale(1, 1), Text = item.effect == "fire" and "🔥🪑" or (item.effect == "rainbow" and "🌈🪑" or (item.effect and "✨🪑" or "🪑")), MaxText = 34, ZIndex = 24, Parent = swatch })
+	label({ Size = UDim2.new(1, -8, 0, 22), Position = UDim2.fromOffset(4, 68), Text = item.name, MaxText = 16, ZIndex = 23, Parent = card })
+	label({ Size = UDim2.new(1, -8, 0, 18), Position = UDim2.fromOffset(4, 90), Text = t("rarity_" .. item.rarity), TextColor3 = rarity.color, Font = Enum.Font.GothamBold, MaxText = 14, ZIndex = 23, Parent = card })
+	if extra then
+		extra(card)
+	end
+	return card
+end
+
+local function openGacha(lastResults)
+	openPanel = "gacha"
+	local body = openModal("🎰 " .. t("gacha"))
+	local shop = Remotes.GetChairShop:InvokeServer()
+
+	-- chances (sempre visíveis)
+	local oddsBox = panelBox(body, { Size = UDim2.new(0.36, -6, 1, 0) })
+	label({ Size = UDim2.new(1, 0, 0, 30), Text = "📜 " .. t("gacha_odds"), TextColor3 = C.accent, MaxText = 20, ZIndex = 22, Parent = oddsBox })
+	for i, o in ipairs(shop.odds) do
+		local r = RARITY[o.rarity]
+		local row = make("Frame", { Size = UDim2.new(1, -16, 0, 34), Position = UDim2.fromOffset(8, 30 + i * 38), BackgroundColor3 = Color3.fromRGB(40, 40, 80), ZIndex = 22, Parent = oddsBox }, { corner(8) })
+		make("Frame", { Size = UDim2.new(0, 8, 1, 0), BackgroundColor3 = r.color, ZIndex = 23, Parent = row }, { corner(4) })
+		label({ Size = UDim2.new(0.62, 0, 1, 0), Position = UDim2.fromOffset(14, 0), Text = t("rarity_" .. o.rarity), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = r.color, MaxText = 18, ZIndex = 23, Parent = row })
+		label({ Size = UDim2.new(0.34, -6, 1, 0), Position = UDim2.fromScale(0.64, 0), Text = o.chance .. "%", TextXAlignment = Enum.TextXAlignment.Right, MaxText = 18, ZIndex = 23, Parent = row })
+	end
+	local pity = profile.pity or { sinceEpic = 0, sinceLegendary = 0 }
+	label({ Size = UDim2.new(1, -16, 0, 60), Position = UDim2.new(0, 8, 0, 30 + (#shop.odds + 1) * 38), Font = Enum.Font.GothamBold, TextColor3 = C.text, MaxText = 14, ZIndex = 22, Parent = oddsBox,
+		Text = "🛡️ " .. t("gacha_pity", math.max(1, shop.pityEpic - (pity.sinceEpic or 0)), math.max(1, shop.pityLegendary - (pity.sinceLegendary or 0))) })
+	label({ Size = UDim2.new(1, -16, 0, 40), Position = UDim2.new(0, 8, 1, -46), Text = "✅ " .. t("gacha_note"), Font = Enum.Font.GothamBold, TextColor3 = C.good, MaxText = 14, ZIndex = 22, Parent = oddsBox })
+
+	-- máquina e resultado
+	local machine = panelBox(body, { Size = UDim2.new(0.64, -6, 1, 0), Position = UDim2.new(0.36, 6, 0, 0) })
+	local results = make("ScrollingFrame", { Size = UDim2.new(1, -16, 1, -84), Position = UDim2.fromOffset(8, 8), BackgroundTransparency = 1, ScrollBarThickness = 6,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 22, Parent = machine },
+		{ make("UIGridLayout", { CellSize = UDim2.new(0.2, -8, 0, 130), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
+	if lastResults then
+		for i, r in ipairs(lastResults) do
+			task.delay(0.12 * i, function()
+				if not results.Parent then
+					return
+				end
+				chairCard(results, r.id, i, function(c)
+					label({ Size = UDim2.new(1, -8, 0, 18), Position = UDim2.fromOffset(4, 108), Font = Enum.Font.GothamBold, MaxText = 13, ZIndex = 23, Parent = c,
+						Text = r.duplicate and ("+" .. r.coins .. " 🪙") or ("🆕 " .. t("gacha_new")), TextColor3 = r.duplicate and C.muted or C.accent })
+				end)
+			end)
+		end
+	else
+		-- vitrine: uma cadeira de cada raridade
+		local shown = {}
+		for _, item in ipairs(lobby.items) do
+			if item.rarity and not shown[item.rarity] then
+				shown[item.rarity] = true
+				chairCard(results, item.id, RARITY[item.rarity].order)
+			end
+		end
+	end
+	local spin1 = button({ Size = UDim2.new(0.5, -12, 0, 60), Position = UDim2.new(0, 8, 1, -68), BackgroundColor3 = Color3.fromRGB(150, 70, 240), MaxText = 20, ZIndex = 22, Parent = machine,
+		Text = "🎰 " .. t("gacha_spin1") .. "\n🪙 " .. formatCoins(shop.spinCost) })
+	local spin10 = button({ Size = UDim2.new(0.5, -12, 0, 60), Position = UDim2.new(0.5, 4, 1, -68), BackgroundColor3 = Color3.fromRGB(255, 160, 20), MaxText = 20, ZIndex = 22, Parent = machine,
+		Text = "🎰 " .. t("gacha_spin10") .. "\n🪙 " .. formatCoins(shop.spin10Cost) })
+	local spinning = false
+	local function spin(count)
+		if spinning then
+			return
+		end
+		spinning = true
+		local ok, res = Remotes.SpinGacha:InvokeServer(count)
+		spinning = false
+		if not ok then
+			showBanner(t("noCoins"), 1.5)
+			return
+		end
+		local best = res[1]
+		for _, r in ipairs(res) do
+			if RARITY[r.rarity].order > RARITY[best.rarity].order then
+				best = r
+			end
+		end
+		if RARITY[best.rarity].order >= 3 then
+			showBanner("✨ " .. t("rarity_" .. best.rarity) .. "! " .. ITEM_BY_ID[best.id].name, 2.5)
+			banner.TextColor3 = RARITY[best.rarity].color
+		end
+		openGacha(res)
+	end
+	spin1.Activated:Connect(function()
+		spin(1)
+	end)
+	spin10.Activated:Connect(function()
+		spin(10)
+	end)
+end
+
+local chairShopToken = 0
+local function openChairShop()
+	openPanel = "chairshop"
+	chairShopToken += 1
+	local token = chairShopToken
+	local body = openModal("⏰ " .. t("chairshop"))
+	local shop = Remotes.GetChairShop:InvokeServer()
+	local timer = label({ Size = UDim2.new(1, 0, 0, 30), TextColor3 = C.accent, MaxText = 22, ZIndex = 22, Parent = body })
+	local endsAt = os.clock() + shop.secondsLeft
+	task.spawn(function()
+		while chairShopToken == token and modal.Visible and openPanel == "chairshop" do
+			local left = endsAt - os.clock()
+			timer.Text = "⏳ " .. t("chairshop_changes", formatTime(left))
+			if left <= 0 then
+				openChairShop()
+				return
+			end
+			task.wait(1)
+		end
+	end)
+	local area = make("Frame", { Size = UDim2.new(1, 0, 1, -40), Position = UDim2.fromOffset(0, 40), BackgroundTransparency = 1, ZIndex = 21, Parent = body })
+	local grid = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 21, Parent = area },
+		{ make("UIGridLayout", { CellSize = UDim2.new(0.25, -8, 1, -10), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
+	for i, offer in ipairs(shop.offers) do
+		chairCard(grid, offer.id, i, function(card)
+			if offer.discount > 0 then
+				label({ Size = UDim2.fromOffset(60, 26), Position = UDim2.new(1, -64, 0, 4), BackgroundTransparency = 0, BackgroundColor3 = C.bad, Text = "-" .. offer.discount .. "%",
+					MaxText = 16, ZIndex = 25, Parent = card })
+			end
+			local owned = profile.owned[offer.id]
+			local buy = button({ Size = UDim2.new(1, -16, 0, 44), Position = UDim2.new(0, 8, 1, -52), MaxText = 18, ZIndex = 23, Parent = card,
+				Text = owned and ("✅ " .. t("owned")) or ("🪙 " .. formatCoins(offer.price)),
+				BackgroundColor3 = owned and C.muted or (profile.coins >= offer.price and C.good or C.panel) })
+			buy.Activated:Connect(function()
+				if owned then
+					return
+				end
+				local ok, reason = Remotes.BuyChair:InvokeServer(offer.id)
+				if ok then
+					showBanner("🪑 " .. ITEM_BY_ID[offer.id].name, 2)
+					openChairShop()
+				elseif reason == "noCoins" then
+					showBanner(t("noCoins"), 1.5)
+				elseif reason == "expired" then
+					showBanner(t("expired"), 1.5)
+					openChairShop()
+				end
+			end)
+		end)
+	end
+end
+
+-- Resultado da ranqueada (cartão grande com os pontos subindo/descendo)
+local rankedResultFrame = make("Frame", { Size = UDim2.fromOffset(440, 300), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.new(1, 1, 1),
+	Visible = false, ZIndex = 40, Parent = gui }, { corner(24), stroke(C.accent, 4), gradient(Color3.fromRGB(40, 30, 90), Color3.fromRGB(12, 12, 30)) })
+local rrTitle = label({ Size = UDim2.new(1, 0, 0, 56), Position = UDim2.fromOffset(0, 12), MaxText = 48, ZIndex = 41, Parent = rankedResultFrame })
+local rrTier = label({ Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromOffset(0, 74), MaxText = 32, ZIndex = 41, Parent = rankedResultFrame })
+local rrDelta = label({ Size = UDim2.new(1, 0, 0, 50), Position = UDim2.fromOffset(0, 118), MaxText = 44, ZIndex = 41, Parent = rankedResultFrame })
+local rrBack = make("Frame", { Size = UDim2.new(1, -60, 0, 18), Position = UDim2.fromOffset(30, 176), BackgroundColor3 = Color3.fromRGB(10, 10, 20), ZIndex = 41, Parent = rankedResultFrame }, { corner(9) })
+local rrBar = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.accent, ZIndex = 42, Parent = rrBack }, { corner(9) })
+local rrInfo = label({ Size = UDim2.new(1, -20, 0, 80), Position = UDim2.fromOffset(10, 204), Font = Enum.Font.GothamBold, MaxText = 18, ZIndex = 41, Parent = rankedResultFrame })
+
+local function showRankedResult(r)
+	rrTitle.Text = (r.won and "🏆 " .. t("ranked_win") or "💔 " .. t("ranked_loss"))
+	rrTitle.TextColor3 = r.won and C.accent or C.bad
+	local beforeText, beforeTier = tierText(r.before)
+	rrTier.Text = beforeText
+	rrTier.TextColor3 = tierColor(beforeTier)
+	rrDelta.Text = (r.delta >= 0 and "+" or "") .. r.delta
+	rrDelta.TextColor3 = r.delta >= 0 and C.good or C.bad
+	rrBar.Size = UDim2.fromScale(math.clamp(beforeTier.progress or 0, 0, 1), 1)
+	rrBar.BackgroundColor3 = tierColor(beforeTier)
+	local extra = { t("ranked_place", r.place) .. "   " .. t("coins", r.coins) }
+	if r.won and r.streak > 1 then
+		table.insert(extra, t("ranked_streak", r.streak))
+	end
+	if r.newTitle then
+		table.insert(extra, t("ranked_newTitle"))
+	end
+	rrInfo.Text = table.concat(extra, "\n")
+	rankedResultFrame.Visible = true
+	rankedResultFrame.Size = UDim2.fromOffset(0, 0)
+	TweenService:Create(rankedResultFrame, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(440, 300) }):Play()
+	task.delay(1.2, function()
+		local afterText, afterTier = tierText(r.after)
+		rrTier.Text = afterText
+		rrTier.TextColor3 = tierColor(afterTier)
+		rrBar.BackgroundColor3 = tierColor(afterTier)
+		TweenService:Create(rrBar, TweenInfo.new(0.8, Enum.EasingStyle.Quad), { Size = UDim2.fromScale(math.clamp(afterTier.progress or 0, 0, 1), 1) }):Play()
+		if r.promoted then
+			rrTitle.Text = t("ranked_promoted")
+			rrTitle.TextColor3 = tierColor(afterTier)
+		elseif r.demoted then
+			rrTitle.Text = t("ranked_demoted")
+		end
+	end)
+	task.delay(7, function()
+		rankedResultFrame.Visible = false
+	end)
+end
+
 local function claimChest()
 	local ok, value = Remotes.ClaimChest:InvokeServer()
 	if ok then
@@ -443,6 +830,16 @@ local function claimChest()
 	end
 end
 
+rankedButton.Activated:Connect(openRanked)
+areasButton.Activated:Connect(openAreas)
+gachaButton.Activated:Connect(function()
+	openGacha(nil)
+end)
+chairShopButton.Activated:Connect(openChairShop)
+queueLeave.Activated:Connect(function()
+	Remotes.LeaveRanked:FireServer()
+	queueBar.Visible = false
+end)
 shopButton.Activated:Connect(openShop)
 invButton.Activated:Connect(openInventory)
 statsButton.Activated:Connect(openStats)
@@ -459,6 +856,12 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt)
 		claimChest()
 	elseif action == "daily" then
 		openDaily()
+	elseif action == "gacha" then
+		openGacha(nil)
+	elseif action == "chairshop" then
+		openChairShop()
+	elseif action == "ranked" then
+		openRanked()
 	end
 end)
 
@@ -478,7 +881,13 @@ local function updateHint()
 end
 
 refreshTexts = function()
-	shopCaption.Text = t("shop")
+	shopCaption.Text = t("style")
+	rankedCaption.Text = t("ranked")
+	areasCaption.Text = t("areas")
+	gachaCaption.Text = t("gacha")
+	chairShopCaption.Text = t("chairshop")
+	queueLeave.Text = t("ranked_leave")
+	updateRankCard()
 	invCaption.Text = t("inventory")
 	statsCaption.Text = t("stats")
 	settingsCaption.Text = t("settings")
@@ -534,6 +943,15 @@ local function setupTableSign(model)
 	local function update()
 		local modeId = model:GetAttribute("Mode")
 		title.Text = lobby.modes[modeId] or modeId
+		if model:GetAttribute("Ranked") then
+			-- mesas da arena: só a fila ranqueada coloca gente aqui
+			title.TextColor3 = C.bad
+			local playing = model:GetAttribute("State") == "playing"
+			count.Text = "⚔️"
+			status.Text = playing and t("round", model:GetAttribute("Round") or 0, model:GetAttribute("TotalRounds") or 0) or t("ranked")
+			status.TextColor3 = playing and C.good or C.muted
+			return
+		end
 		local needed = model:GetAttribute("Needed") or 0
 		local n = model:GetAttribute("Count") or 0
 		count.Text = ("%d/%d"):format(n, needed)
@@ -604,6 +1022,7 @@ local function setMatchVisible(visible)
 	rightCol.Visible = not visible
 	if visible then
 		closeModal()
+		queueBar.Visible = false
 	end
 	updateHint()
 end
@@ -747,6 +1166,21 @@ Remotes.MatchEvent.OnClientEvent:Connect(function(eventName, data)
 		end)
 	elseif eventName == "aborted" then
 		setMatchVisible(false)
+	elseif eventName == "rankedQueue" then
+		queueBar.Visible = data.inQueue == true and not inMatch
+		if data.inQueue then
+			queueLabel.Text = "⚔️ " .. t("ranked_queue", data.waited or 0) .. " (" .. (data.size or 1) .. "/" .. (data.needed or 2) .. ")"
+		end
+	elseif eventName == "rankedFound" then
+		queueBar.Visible = false
+		closeModal()
+		showBanner(t("ranked_found"), 2)
+	elseif eventName == "rankedResult" then
+		task.delay(5.2, function()
+			showRankedResult(data)
+		end)
+	elseif eventName == "toast" then
+		showBanner(t(data.key, data.value), 2.5)
 	end
 end)
 

@@ -1,6 +1,6 @@
 -- Catálogo de cosméticos (comprados só com moedas ganhas jogando; sem sorteio).
--- slot: "title" (título acima da cabeça), "chair" (cor da cadeira quando senta),
---       "badge" (emblema que aparece ao lado das suas respostas).
+-- slot: "title" (título acima da cabeça) ou "badge" (emblema ao lado das suas respostas).
+-- As cadeiras ficam em Chairs.lua (Máquina de Cadeiras e Loja da Hora).
 
 local Cosmetics = {}
 
@@ -12,13 +12,11 @@ Cosmetics.ITEMS = {
 	{ id = "title_bright", slot = "title", price = 2000, name = { pt = "Mente Brilhante", en = "Bright Mind", es = "Mente Brillante" }, color = { 255, 210, 80 } },
 	{ id = "title_nobody", slot = "title", price = 6000, name = { pt = "Ninguém Pensou Nisso", en = "Nobody Thought of That", es = "A Nadie se le Ocurrió" }, color = { 255, 110, 220 } },
 
-	-- Cadeiras
-	{ id = "chair_ocean", slot = "chair", price = 150, name = { pt = "Cadeira Oceano", en = "Ocean Chair", es = "Silla Océano" }, color = { 40, 120, 220 } },
-	{ id = "chair_mint", slot = "chair", price = 300, name = { pt = "Cadeira Menta", en = "Mint Chair", es = "Silla Menta" }, color = { 110, 230, 170 } },
-	{ id = "chair_candy", slot = "chair", price = 600, name = { pt = "Cadeira Algodão-Doce", en = "Cotton Candy Chair", es = "Silla Algodón de Azúcar" }, color = { 255, 150, 210 } },
-	{ id = "chair_gold", slot = "chair", price = 2500, name = { pt = "Cadeira de Ouro", en = "Golden Chair", es = "Silla de Oro" }, color = { 255, 200, 40 }, material = "Foil" },
-	{ id = "chair_lava", slot = "chair", price = 5000, name = { pt = "Cadeira de Lava", en = "Lava Chair", es = "Silla de Lava" }, color = { 255, 90, 20 }, material = "Neon" },
-	{ id = "chair_galaxy", slot = "chair", price = 12000, name = { pt = "Cadeira Galáxia", en = "Galaxy Chair", es = "Silla Galaxia" }, color = { 120, 60, 255 }, material = "Neon" },
+	-- Títulos de recompensa (não vendem na loja)
+	{ id = "title_climber", slot = "title", reward = true, name = { pt = "Escalador do Cérebro", en = "Brain Climber", es = "Escalador del Cerebro" }, color = { 90, 255, 200 } },
+	{ id = "title_ranked_gold", slot = "title", reward = true, name = { pt = "Ouro Ranqueado", en = "Ranked Gold", es = "Oro Clasificatorio" }, color = { 255, 200, 40 } },
+	{ id = "title_ranked_diamond", slot = "title", reward = true, name = { pt = "Diamante Ranqueado", en = "Ranked Diamond", es = "Diamante Clasificatorio" }, color = { 110, 170, 255 } },
+	{ id = "title_ranked_legend", slot = "title", reward = true, name = { pt = "Lenda Ranqueada", en = "Ranked Legend", es = "Leyenda Clasificatoria" }, color = { 255, 80, 120 } },
 
 	-- Emblemas de resposta
 	{ id = "badge_star", slot = "badge", price = 200, icon = "⭐", name = { pt = "Emblema Estrela", en = "Star Badge", es = "Insignia Estrella" } },
@@ -28,8 +26,14 @@ Cosmetics.ITEMS = {
 	{ id = "badge_crown", slot = "badge", price = 8000, icon = "👑", name = { pt = "Emblema Coroa", en = "Crown Badge", es = "Insignia Corona" } },
 }
 
+local Chairs = require(script and script.Parent.Chairs or "Chairs")
+
 Cosmetics.BY_ID = {}
 for _, item in ipairs(Cosmetics.ITEMS) do
+	Cosmetics.BY_ID[item.id] = item
+end
+-- cadeiras também podem ser equipadas
+for _, item in ipairs(Chairs.ITEMS) do
 	Cosmetics.BY_ID[item.id] = item
 end
 
