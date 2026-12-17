@@ -1,20 +1,20 @@
 -- Dados salvos de cada jogador: moedas, vitórias, sequência, recorde e perguntas já vistas.
 -- Também alimenta os rankings (OrderedDataStore).
 
-local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local SafeDataStore = require(script.Parent.SafeDataStore)
 
 local PlayerData = {}
 
 local STORE_NAME = "MenteRara_Players_v1"
-local store = DataStoreService:GetDataStore(STORE_NAME)
+local store = SafeDataStore.get(STORE_NAME)
 local boards = {
-	wins = DataStoreService:GetOrderedDataStore("MenteRara_Wins_v1"),
-	bestStreak = DataStoreService:GetOrderedDataStore("MenteRara_Streak_v1"),
-	bestScore = DataStoreService:GetOrderedDataStore("MenteRara_Score_v1"),
+	wins = SafeDataStore.getOrdered("MenteRara_Wins_v1"),
+	bestStreak = SafeDataStore.getOrdered("MenteRara_Streak_v1"),
+	bestScore = SafeDataStore.getOrdered("MenteRara_Score_v1"),
 }
 
 local cache = {} -- [userId] = data

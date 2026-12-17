@@ -2,14 +2,14 @@
 -- Com amostra suficiente (Config.DYNAMIC_RARITY.MIN_SAMPLES), a raridade real substitui a do banco.
 -- Grava em lote a cada minuto para não estourar o limite do DataStore.
 
-local DataStoreService = game:GetService("DataStoreService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Scoring = require(ReplicatedStorage.Shared.Scoring)
+local SafeDataStore = require(script.Parent.SafeDataStore)
 
 local RarityStats = {}
 
-local store = DataStoreService:GetDataStore("MenteRara_AnswerStats_v1")
+local store = SafeDataStore.get("MenteRara_AnswerStats_v1")
 local pending = {} -- [questionId] = { [answerId] = n }
 local cache = {} -- [questionId] = { stats = {}, total = n, fetchedAt = t }
 local CACHE_SECONDS = 600
