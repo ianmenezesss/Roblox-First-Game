@@ -7,7 +7,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
-local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local RemotesFolder = ReplicatedStorage:WaitForChild("Remotes")
+local Remotes = {}
+for _, name in ipairs({ "GetLobbyData", "SetLanguage", "JoinQueue", "LeaveQueue", "SubmitAnswer", "MatchEvent" }) do
+	Remotes[name] = RemotesFolder:WaitForChild(name)
+end
 
 local player = Players.LocalPlayer
 local lobby -- dados vindos do servidor

@@ -25,7 +25,7 @@ RarityStats.init()
 ---------------------------------------------------------------------------
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
-remotes.Parent = ReplicatedStorage
+-- o folder só vai para o ReplicatedStorage depois de ter todos os remotes dentro (ver abaixo)
 
 local function remote(className, name)
 	local r = Instance.new(className)
@@ -40,6 +40,7 @@ local JoinQueue = remote("RemoteEvent", "JoinQueue")
 local LeaveQueue = remote("RemoteEvent", "LeaveQueue")
 local SubmitAnswer = remote("RemoteEvent", "SubmitAnswer")
 local MatchEvent = remote("RemoteEvent", "MatchEvent")
+remotes.Parent = ReplicatedStorage
 
 ---------------------------------------------------------------------------
 -- Idioma de cada jogador (detectado pelo Roblox, pode ser trocado no menu)
