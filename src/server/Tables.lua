@@ -72,6 +72,42 @@ local function updateAttributes(state)
 	model:SetAttribute("Names", table.concat(names, ", "))
 end
 
+-- Limpa a lista de temas: só ids que existem; "general" (ou lista vazia) = todos.
+local function cleanThemes(list)
+	local clean = {}
+	if type(list) == "table" then
+		for _, id in ipairs(list) do
+			if type(id) == "string" and (id == "general" or deps.bank.themeById[id]) and not table.find(clean, id) then
+				table.insert(clean, id)
+			end
+			if #clean >= 20 then
+				break
+			end
+		end
+	end
+	if #clean == 0 or table.find(clean, "general") then
+		return { "general" }
+	end
+	return clean
+end
+
+local function leaderOf(state)
+	return state.sitOrder[1]
+end
+
+-- Conta para todos da mesa quem é o líder e quais temas estão valendo.
+local function sendTableInfo(state)
+	local leader = leaderOf(state)
+	state.model:SetAttribute("Leader", leader and leader.DisplayName or "")
+	for _, o in ipairs(occupants(state)) do
+		deps.send(o.player, "tableInfo", {
+			leader = leader and leader.DisplayName or "",
+			isLeader = leader == o.player,
+			themes = state.themes or { "general" },
+		})
+	end
+end
+
 -- Tela de espera depois da partida: ninguém levanta sozinho. Cada um clica
 -- "Pronto" (ou "Sair"); quando todos que estão sentados ficam prontos, começa outra.
 local function sendPostMatch(state)

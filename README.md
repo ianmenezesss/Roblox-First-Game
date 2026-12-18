@@ -116,6 +116,7 @@ Para criar um tema novo, crie outro arquivo em `src/shared/Questions/`. Ele apar
 
 ## Testes
 
+- `sh tests/check_globals.sh` acusa função ou variável que não existe (foi o que travou as mesas em 17/12).
 - `lua tests/run_tests.lua` checa o banco (traduções, raridades, palavras repetidas), o reconhecimento de respostas, a pontuação e o seletor de temas.
 - `python3 tests/sim/build.py . && luau tests/sim/bundle.lua` simula partidas completas de Duelo, Duplas, Mesa de 5, Batalha, Treino e Ranqueada (1v1 e de 4).
 

@@ -14,5 +14,6 @@ for (folder,name),src in mods.items():
 for t in themes:
     out.append(f'MODULES["Q.{t}"] = function(script)\n{open(os.path.join(qdir,t+".lua")).read()}\nend')
 out.append('THEME_NAMES = {'+",".join(f'"{t}"' for t in themes)+'}')
-out.append(open(os.path.join(HERE,"scenario.lua")).read())
+scenario = sys.argv[2] if len(sys.argv) > 2 else "scenario.lua"
+out.append(open(os.path.join(HERE,scenario)).read())
 open(os.path.join(HERE,"bundle.lua"),"w").write("\n".join(out))
